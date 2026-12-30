@@ -3,7 +3,7 @@
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
  * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo, freeaddrinfo,
  * socket, accept4, connect
- * and ioctl
+ * ioctl and fcntl
  * (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
@@ -355,6 +355,16 @@ int __wrap_connect(int socket, const void *address, uint32_t length) {
         say("boot: connect to %u.%u.%u.%u:%u: %d", to->address[0], to->address[1], to->address[2],
             to->address[3], (unsigned)(to->port[0] << 8 | to->port[1]), error);
     *__error() = error;
+    return result;
+}
+
+/* `std` duplicates a socket or a file with `F_DUPFD_CLOEXEC`, which the console's kernel does
+ * not know (error 22). The plain duplication does: close-on-exec means nothing here. */
+int __real_fcntl(int fd, int command, ...);
+int __wrap_fcntl(int fd, int command, long argument) {
+    int result = __real_fcntl(fd, command, argument);
+    if (result < 0 && command == 17 /* F_DUPFD_CLOEXEC */ && *__error() == 22)
+        return __real_fcntl(fd, 0 /* F_DUPFD */, argument);
     return result;
 }
 
