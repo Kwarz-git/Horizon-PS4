@@ -3,11 +3,12 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 
-/// `PROBE_NAME`, at build time, keeps the reports of the variants apart.
+/// `/data/horizon_<crate>.txt`. `PROBE_NAME`, at build time, keeps variants apart.
 pub fn path() -> String {
+    let name = env!("CARGO_PKG_NAME").replace('-', "_");
     match option_env!("PROBE_NAME") {
-        Some(name) => format!("/data/horizon_gpu_probe_{name}.txt"),
-        None => "/data/horizon_gpu_probe.txt".to_owned(),
+        Some(variant) => format!("/data/horizon_{name}_{variant}.txt"),
+        None => format!("/data/horizon_{name}.txt"),
     }
 }
 

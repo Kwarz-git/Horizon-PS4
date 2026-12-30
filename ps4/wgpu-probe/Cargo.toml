@@ -1,0 +1,21 @@
+[package]
+name = "wgpu-probe"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+# As Horizon's client asks for it, with Horizon's patched crates (../horizon/fetch.sh).
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "vulkan", "wgsl"] }
+log = "0.4"
+pollster = "0.4"
+raw-window-handle = "0.6"
+
+[patch.crates-io]
+wgpu-hal = { path = "../horizon/work/third_party/wgpu-hal" }
+naga = { path = "../horizon/work/third_party/naga" }
+
+[profile.release]
+panic = "abort"
+lto = "thin"

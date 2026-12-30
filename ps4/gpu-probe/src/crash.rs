@@ -109,7 +109,7 @@ extern "C" fn crashed(signal: i32, information: *const u8, context: *const u8) {
         }
     }
     report::line("CRASH end");
-    report::notify("Horizon GPU : plantage, details dans le journal");
+    report::notify("Horizon : plantage, details dans le journal");
     loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
     }

@@ -1,0 +1,66 @@
+diff -ru a/third_party/wgpu-hal/src/vulkan/instance.rs b/third_party/wgpu-hal/src/vulkan/instance.rs
+--- a/third_party/wgpu-hal/src/vulkan/instance.rs	2026-12-30 15:10:43.067326576 +0000
++++ b/third_party/wgpu-hal/src/vulkan/instance.rs	2026-12-30 15:10:43.111052507 +0000
+@@ -324,6 +324,10 @@
+         // VK_KHR_surface
+         extensions.push(khr::surface::NAME);
+ 
++        if cfg!(target_vendor = "scei") {
++            extensions.push(ext::headless_surface::NAME);
++        }
++
+         // Platform-specific WSI extensions
+         if cfg!(all(
+             unix,
+@@ -837,8 +841,26 @@
+             // a new release can happen.
+             #[cfg(target_env = "ohos")]
+             let loaded = ash::Entry::load_from("libvulkan.so");
+-            #[cfg(not(target_env = "ohos"))]
++            #[cfg(not(any(target_env = "ohos", target_vendor = "scei")))]
+             let loaded = ash::Entry::load();
++            // The PS4 has no Vulkan library to load: RADV is linked into the program, and
++            // ps4-kit's presenter in front of it adds the surface and the swapchain.
++            #[cfg(target_vendor = "scei")]
++            let loaded = {
++                unsafe extern "C" {
++                    fn ps4kit_vk_get_instance_proc_addr() -> *const c_void;
++                }
++                // SAFETY: it returns the presenter's vkGetInstanceProcAddr.
++                let get_instance_proc_addr = unsafe {
++                    core::mem::transmute::<*const c_void, vk::PFN_vkGetInstanceProcAddr>(
++                        ps4kit_vk_get_instance_proc_addr(),
++                    )
++                };
++                let static_fn = ash::StaticFn {
++                    get_instance_proc_addr,
++                };
++                Ok::<_, ash::LoadingError>(unsafe { ash::Entry::from_static_fn(static_fn) })
++            };
+             loaded
+         }
+         .map_err(|err| {
+@@ -1170,8 +1192,23 @@
+     ) -> Result<super::Surface, crate::InstanceError> {
+         use raw_window_handle::{RawDisplayHandle as Rdh, RawWindowHandle as Rwh};
+ 
++        // The PS4 has one screen and no windows: every handle stands for it.
++        #[cfg(target_vendor = "scei")]
++        {
++            let _ = (display_handle, window_handle);
++            let functions = ext::headless_surface::Instance::new(&self.shared.entry, &self.shared.raw);
++            let surface = unsafe {
++                functions.create_headless_surface(&vk::HeadlessSurfaceCreateInfoEXT::default(), None)
++            }
++            .map_err(|error| {
++                crate::InstanceError::new(format!("vkCreateHeadlessSurfaceEXT: {error}"))
++            })?;
++            return Ok(self.create_surface_from_vk_surface_khr(surface, None));
++        }
++
+         // TODO: Replace with ash-window, which also lazy-loads the extension based on handle type
+ 
++        #[cfg_attr(target_vendor = "scei", expect(unreachable_code))]
+         match (window_handle, display_handle) {
+             (Rwh::Wayland(handle), Rdh::Wayland(display)) => {
+                 self.create_surface_from_wayland(display.display.as_ptr(), handle.surface.as_ptr())

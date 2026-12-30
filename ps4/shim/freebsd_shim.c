@@ -159,11 +159,13 @@ char *strerror(int error) {
     return text;
 }
 
-/* libc functions call this hidden name, with Linux clock numbers. */
-int clock_gettime(int clock, void *out);
-int __clock_gettime(int clock, void *out) {
-    return clock_gettime(clock == 1 /* Linux CLOCK_MONOTONIC */ ? 4 /* FreeBSD's */ : clock, out);
+/* The SDK's C and C++ libraries were built with Linux clock numbers, where CLOCK_MONOTONIC is 1.
+ * The kernel is FreeBSD's: there it is 4, and 1 is the process' own user time. */
+int sceKernelClockGettime(int clock, void *out);
+int clock_gettime(int clock, void *out) {
+    return sceKernelClockGettime(clock == 1 ? 4 : clock, out) < 0 ? -1 : 0;
 }
+int __clock_gettime(int clock, void *out) { return clock_gettime(clock, out); }
 
 /* The kernel's pthread_once writes a 16-byte structure; the headers' pthread_once_t is an int. */
 int sched_yield(void);

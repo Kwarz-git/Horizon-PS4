@@ -56,6 +56,19 @@ Limits of the emulator run: `poll`, `getsockname` and
 Known gaps: host name resolution (OpenOrbis' `getaddrinfo` uses Linux layouts); the heap is one
 fixed block of at most 2 GiB, to be sized again once the GPU driver is in.
 
+## wgpu
+
+```bash
+./horizon/fetch.sh
+OPENORBIS=... MESA_BUILD=$PWD/mesa/work/build ./package.sh wgpu-probe HRZN00006 "Horizon wgpu probe"
+```
+
+`horizon/fetch.sh` gets Horizon at a fixed commit and applies `horizon/patches/`: on the PS4, its
+`wgpu-hal` takes Vulkan from the linked driver (through ps4-kit's presenter, which adds the surface
+and the swapchain on VideoOut) instead of loading a library. The program turns a textured cube and
+writes `/data/horizon_wgpu_probe.txt`. In shadPS4 it stops at adapter enumeration, as the driver
+does there. **Not yet run on a console.**
+
 ## Credits
 
 `third_party/dlmalloc` is Doug Lea's allocator (MIT-0). The FreeBSD-versus-musl pitfalls were
