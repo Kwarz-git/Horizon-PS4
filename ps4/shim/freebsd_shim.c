@@ -235,3 +235,10 @@ int __xuname(int size, void *out) {
     }
     return 0;
 }
+
+/* Hooks of the Mesa driver for its host program; a program that wants them defines its own. */
+int printf(const char *format, ...);
+__attribute__((weak)) void ps4_boot_trace(const char *line);
+__attribute__((weak)) void ps4_boot_trace(const char *line) { printf("mesa: %s\n", line); }
+__attribute__((weak)) void ps4_boost_thread(void);
+__attribute__((weak)) void ps4_boost_thread(void) {}
