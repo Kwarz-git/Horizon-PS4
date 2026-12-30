@@ -4,6 +4,11 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
+    if std::env::var_os("CARGO_FEATURE_VULKAN").is_none() {
+        println!("cargo:rustc-link-arg=-lSceVideoOut");
+        println!("cargo:rustc-link-arg=-lSceSystemService");
+        return;
+    }
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     for shader in ["triangle.vert", "triangle.frag"] {
         println!("cargo:rerun-if-changed=shaders/{shader}");

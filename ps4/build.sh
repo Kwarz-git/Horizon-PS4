@@ -59,5 +59,7 @@ export CARGO_ENCODED_RUSTFLAGS
 export RUSTC_BOOTSTRAP=1 __CARGO_TESTS_ONLY_SRC_ROOT="$src/library"
 
 cd "$here/$crate"
-cargo build --release --target "$here/x86_64-scei-ps4.json" \
+# CARGO_ARGS: extra arguments for cargo, e.g. --no-default-features.
+# shellcheck disable=SC2086
+cargo build --release ${CARGO_ARGS:-} --target "$here/x86_64-scei-ps4.json" \
     -Zbuild-std=std,panic_abort -Zjson-target-spec

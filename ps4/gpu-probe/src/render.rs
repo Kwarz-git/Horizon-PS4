@@ -5,9 +5,8 @@ use std::ffi::{CStr, c_char};
 use ash::vk;
 
 use crate::report;
+use crate::BACKGROUND;
 use crate::screen::{HEIGHT, WIDTH};
-
-pub const BACKGROUND: u32 = 0xff20_2840;
 
 unsafe extern "system" {
     fn vk_icdGetInstanceProcAddr(instance: vk::Instance, name: *const c_char) -> vk::PFN_vkVoidFunction;

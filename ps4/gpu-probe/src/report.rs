@@ -3,7 +3,11 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 
-pub const PATH: &str = "/data/horizon_gpu_probe.txt";
+/// `PROBE_NAME`, at build time, keeps the reports of the variants apart.
+pub const PATH: &str = match option_env!("PROBE_NAME") {
+    Some(_) => concat!("/data/horizon_gpu_probe_", env!("PROBE_NAME"), ".txt"),
+    None => "/data/horizon_gpu_probe.txt",
+};
 
 pub fn line(text: &str) {
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(PATH) {
