@@ -17,7 +17,11 @@ rm -rf "$out"; mkdir -p "$out/sce_sys/about" "$out/sce_module"
 # The executable cargo just linked.
 cp "$here/$crate/target/x86_64-scei-ps4/release/$name" "$elf"
 "$OPENORBIS/bin/linux/create-fself" -in="$elf" -out="$out/$name.oelf" \
-    --eboot "$out/eboot.bin" --paid 0x3800000000000011
+    --eboot "$out/eboot.bin" --paid 0x3800000000000035 --authinfo \
+    000000000000000000000000001C004000FF000000000080000000000000000000000000000000000000008000400040000000000000008000000000000000080040FFFF000000F000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+# A second writable segment makes the console refuse to start the program (CE-41839-5).
+[ "$(llvm-readelf-18 -lW "$out/$name.oelf" | grep -cE '^ *LOAD .* RW ')" = 1 ] ||
+    { echo "$name.oelf: expected one writable segment" >&2; exit 1; }
 
 # Modules every package carries: they come from the SDK and are not kept in this repository.
 sample="$OPENORBIS/samples/hello_world"

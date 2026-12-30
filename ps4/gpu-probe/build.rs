@@ -40,7 +40,9 @@ fn main() {
         "util/libparson",
         "util/blake3/libblake3",
     ] {
-        println!("cargo:rustc-link-arg={}", mesa.join(format!("src/{library}.a")).display());
+        let archive = mesa.join(format!("src/{library}.a"));
+        println!("cargo:rerun-if-changed={}", archive.display());
+        println!("cargo:rustc-link-arg={}", archive.display());
     }
     println!("cargo:rustc-link-arg=--no-whole-archive");
     for library in ["c++", "SceGnmDriver", "SceVideoOut", "SceSystemService"] {

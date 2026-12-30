@@ -31,16 +31,28 @@ cc=(clang-18 --target=x86_64-pc-freebsd12-elf -march=btver2 -O2 -fPIC -funwind-t
 "${cc[@]}" -Wall -Wextra -Werror -c "$here/shim/freebsd_shim.c" -o "$stubs/freebsd_shim.o"
 "${cc[@]}" -isystem "$OPENORBIS/include" -c "$here/shim/heap.c" -o "$stubs/heap.o"
 
+# OpenOrbis' linker script gathers `.data` but not `.data.*` (same for TLS and for constructors with
+# a priority). create-fself drops the sections left apart: initialised variables read as zero on the
+# console. ps4-kit patches the script the same way.
+sed -e 's/\*(\.data);$/*(.data .data.*);/' -e 's/\*(\.data)$/*(.data .data.*)/' \
+    -e 's/\*(\.tdata);/*(.tdata .tdata.*);/' -e 's/\*(\.tbss);/*(.tbss .tbss.*);/' \
+    -e 's/\*(\.init_array);/KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*))); KEEP(*(.init_array));/' \
+    "$OPENORBIS/link.x" > "$stubs/link.x"
+grep -qF '*(.data .data.*)' "$stubs/link.x" || { echo "unexpected $OPENORBIS/link.x" >&2; exit 1; }
+
 flags=(-L "native=$stubs" --cfg 'libc_unstable_freebsd_version="11"' -C force-unwind-tables=yes)
 # Order matters: the shim and libkernel go before the libraries `std` names, so that the
 # kernel's functions (FreeBSD numbering) win over OpenOrbis' musl ones (Linux numbering).
 for arg in "$stubs/freebsd_shim.o" "$stubs/heap.o" "-L$OPENORBIS/lib" -lkernel; do
     flags+=("-Zpre-link-arg=$arg")
 done
-for arg in --no-gc-sections --script "$OPENORBIS/link.x" -pie "-L$OPENORBIS/lib" \
+for arg in --no-gc-sections --script "$stubs/link.x" -pie "-L$OPENORBIS/lib" \
     "$OPENORBIS/lib/crt1.o" -lc -lkernel -lunwind -lSceNet "-Map=$stubs/link.map"; do
     flags+=(-C "link-arg=$arg")
 done
+# Cargo does not relink when only one of these changed: their hash is part of the command line.
+inputs="$(cat "$stubs/freebsd_shim.o" "$stubs/heap.o" "$stubs/link.x" | sha256sum | cut -c1-16)"
+flags+=(-C "link-arg=--defsym=ps4_inputs_$inputs=0")
 # Separated by 0x1f so that paths with spaces survive.
 CARGO_ENCODED_RUSTFLAGS="$(IFS=$'\x1f'; echo "${flags[*]}")"
 export CARGO_ENCODED_RUSTFLAGS

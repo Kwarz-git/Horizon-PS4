@@ -164,3 +164,16 @@ int clock_gettime(int clock, void *out);
 int __clock_gettime(int clock, void *out) {
     return clock_gettime(clock == 1 /* Linux CLOCK_MONOTONIC */ ? 4 /* FreeBSD's */ : clock, out);
 }
+
+/* The kernel's pthread_once writes a 16-byte structure; the headers' pthread_once_t is an int. */
+int sched_yield(void);
+int pthread_once(int *once, void (*init)(void)) {
+    int expected = 0;
+    if (__atomic_compare_exchange_n(once, &expected, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        init();
+        __atomic_store_n(once, 2, __ATOMIC_RELEASE);
+    }
+    while (__atomic_load_n(once, __ATOMIC_ACQUIRE) != 2)
+        sched_yield();
+    return 0;
+}
