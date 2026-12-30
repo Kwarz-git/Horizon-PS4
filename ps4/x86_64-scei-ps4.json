@@ -1,0 +1,22 @@
+{
+  "arch": "x86_64",
+  "cpu": "btver2",
+  "data-layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+  "llvm-target": "x86_64-pc-freebsd12-elf",
+  "os": "freebsd",
+  "vendor": "scei",
+  "target-family": ["unix"],
+  "target-pointer-width": 64,
+  "executables": true,
+  "position-independent-executables": true,
+  "dynamic-linking": true,
+  "has-thread-local": false,
+  "has-rpath": false,
+  "max-atomic-width": 64,
+  "panic-strategy": "abort",
+  "relocation-model": "pic",
+  "linker-flavor": "gnu-lld",
+  "linker": "ld.lld-18",
+  "pre-link-args": { "gnu-lld": ["-m", "elf_x86_64", "--eh-frame-hdr"] },
+  "metadata": { "description": "PS4 homebrew (OpenOrbis)", "tier": 3, "host_tools": false, "std": true }
+}

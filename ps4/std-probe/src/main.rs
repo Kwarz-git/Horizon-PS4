@@ -1,0 +1,136 @@
+//! Runs the parts of `std` the game depends on and records each result in
+//! `/data/horizon_std_probe.txt`, one line at a time so a crash shows where.
+#![no_main]
+
+use std::collections::HashMap;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
+
+const REPORT: &str = "/data/horizon_std_probe.txt";
+
+fn report(line: &str) {
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(REPORT) {
+        let _ = writeln!(file, "{line}");
+        let _ = file.sync_all();
+    }
+}
+
+fn check(name: &str, test: fn() -> Result<String, String>) {
+    report(&format!("run  {name}"));
+    match test() {
+        Ok(detail) => report(&format!("ok   {name}: {detail}")),
+        Err(error) => report(&format!("FAIL {name}: {error}")),
+    }
+}
+
+fn threads() -> Result<String, String> {
+    let total = Arc::new(Mutex::new(0u64));
+    let (send, receive) = mpsc::channel();
+    let workers: Vec<_> = (0..6u64)
+        .map(|n| {
+            let (total, send) = (total.clone(), send.clone());
+            std::thread::spawn(move || {
+                *total.lock().unwrap() += n;
+                send.send(n).unwrap();
+            })
+        })
+        .collect();
+    drop(send);
+    for worker in workers {
+        worker.join().map_err(|_| "join")?;
+    }
+    let received = receive.iter().count();
+    let total = *total.lock().unwrap();
+    let cpus = std::thread::available_parallelism().map_err(|e| e.to_string())?;
+    (received == 6 && total == 15)
+        .then(|| format!("6 threads, {cpus} cpus"))
+        .ok_or(format!("received {received}, total {total}"))
+}
+
+fn time() -> Result<String, String> {
+    let start = Instant::now();
+    std::thread::sleep(Duration::from_millis(50));
+    let slept = start.elapsed().as_millis();
+    (45..500)
+        .contains(&slept)
+        .then(|| format!("slept {slept} ms"))
+        .ok_or(format!("slept {slept} ms"))
+}
+
+fn files() -> Result<String, String> {
+    let dir = "/data/horizon_probe_dir";
+    let io = |e: std::io::Error| e.to_string();
+    fs::create_dir_all(dir).map_err(io)?;
+    fs::write(format!("{dir}/a"), b"horizon").map_err(io)?;
+    fs::rename(format!("{dir}/a"), format!("{dir}/b")).map_err(io)?;
+    let length = fs::metadata(format!("{dir}/b")).map_err(io)?.len();
+    let entries = fs::read_dir(dir).map_err(io)?.count();
+    fs::remove_dir_all(dir).map_err(io)?;
+    (length == 7 && entries == 1)
+        .then(|| "create, rename, stat, list, remove".to_owned())
+        .ok_or(format!("length {length}, entries {entries}"))
+}
+
+fn hashing() -> Result<String, String> {
+    let map: HashMap<u32, u32> = (0..10_000).map(|n| (n, n * 2)).collect();
+    (map[&777] == 1554).then(|| "10000 entries".to_owned()).ok_or("lookup".to_owned())
+}
+
+fn errors() -> Result<String, String> {
+    let Err(error) = fs::read("/data/horizon_probe_missing") else {
+        return Err("reading a missing file succeeded".to_owned());
+    };
+    (error.kind() == std::io::ErrorKind::NotFound)
+        .then(|| error.to_string())
+        .ok_or_else(|| format!("{:?}: {error}", error.kind()))
+}
+
+fn memory() -> Result<String, String> {
+    let blocks: Vec<Vec<u8>> = (0..512).map(|n| vec![n as u8; 1 << 20]).collect();
+    blocks
+        .iter()
+        .enumerate()
+        .all(|(n, block)| block[block.len() - 1] == n as u8)
+        .then(|| "512 MiB".to_owned())
+        .ok_or("contents".to_owned())
+}
+
+fn network() -> Result<String, String> {
+    let at = |step: &'static str| move |e: std::io::Error| format!("{step}: {e}");
+    // A fixed port: shadPS4 does not implement getsockname.
+    let address = "127.0.0.1:47321";
+    let listener = TcpListener::bind(address).map_err(at("bind"))?;
+    let client = std::thread::spawn(move || {
+        TcpStream::connect(address)
+            .map_err(at("connect"))?
+            .write_all(b"ping")
+            .map_err(at("write"))
+    });
+    let mut stream = listener.accept().map_err(at("accept"))?.0;
+    client.join().map_err(|_| "join")??;
+    let mut text = [0; 4];
+    stream.read_exact(&mut text).map_err(at("read"))?;
+    (&text == b"ping")
+        .then(|| format!("loopback on {address}"))
+        .ok_or_else(|| format!("received {text:?}"))
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
+    let _ = fs::remove_file(REPORT);
+    report("Horizon PS4 std probe");
+    check("errors", errors);
+    check("memory", memory);
+    check("threads", threads);
+    check("time", time);
+    check("files", files);
+    check("hashing", hashing);
+    check("network", network);
+    report("done");
+    loop {
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}

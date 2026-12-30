@@ -1,0 +1,105 @@
+--- a/library/std/src/sys/net/connection/socket/unix.rs	2026-12-30 12:35:56.656366540 +0000
++++ b/library/std/src/sys/net/connection/socket/unix.rs	2026-12-30 12:35:56.684922920 +0000
+@@ -65,19 +65,23 @@
+ impl Socket {
+     pub fn new(family: c_int, ty: c_int) -> io::Result<Socket> {
+         cfg_select! {
+-            any(
+-                target_os = "android",
+-                target_os = "dragonfly",
+-                target_os = "freebsd",
+-                target_os = "illumos",
+-                target_os = "hurd",
+-                target_os = "linux",
+-                target_os = "netbsd",
+-                target_os = "openbsd",
+-                target_os = "cygwin",
+-                target_os = "nto",
+-                target_os = "qnx",
+-                target_os = "solaris",
++            // The PS4 kernel predates SOCK_CLOEXEC and accept4.
++            all(
++                any(
++                    target_os = "android",
++                    target_os = "dragonfly",
++                    target_os = "freebsd",
++                    target_os = "illumos",
++                    target_os = "hurd",
++                    target_os = "linux",
++                    target_os = "netbsd",
++                    target_os = "openbsd",
++                    target_os = "cygwin",
++                    target_os = "nto",
++                    target_os = "qnx",
++                    target_os = "solaris",
++                ),
++                not(target_vendor = "scei"),
+             ) => {
+                 // On platforms that support it we pass the SOCK_CLOEXEC
+                 // flag to atomically create the socket and set it as
+@@ -118,18 +122,22 @@
+             let mut fds = [0, 0];
+ 
+             cfg_select! {
+-                any(
+-                    target_os = "android",
+-                    target_os = "dragonfly",
+-                    target_os = "freebsd",
+-                    target_os = "illumos",
+-                    target_os = "linux",
+-                    target_os = "hurd",
+-                    target_os = "netbsd",
+-                    target_os = "openbsd",
+-                    target_os = "cygwin",
+-                    target_os = "nto",
+-                    target_os = "qnx",
++                // The PS4 kernel predates SOCK_CLOEXEC and accept4.
++                all(
++                    any(
++                        target_os = "android",
++                        target_os = "dragonfly",
++                        target_os = "freebsd",
++                        target_os = "illumos",
++                        target_os = "linux",
++                        target_os = "hurd",
++                        target_os = "netbsd",
++                        target_os = "openbsd",
++                        target_os = "cygwin",
++                        target_os = "nto",
++                        target_os = "qnx",
++                    ),
++                    not(target_vendor = "scei"),
+                 ) => {
+                     // Like above, set cloexec atomically
+                     cvt(libc::socketpair(fam, ty | libc::SOCK_CLOEXEC, 0, fds.as_mut_ptr()))?;
+@@ -253,16 +261,20 @@
+         // platforms that support it. On Linux, this was added in 2.6.28,
+         // glibc 2.10 and musl 0.9.5.
+         cfg_select! {
+-            any(
+-                target_os = "android",
+-                target_os = "dragonfly",
+-                target_os = "freebsd",
+-                target_os = "illumos",
+-                target_os = "linux",
+-                target_os = "hurd",
+-                target_os = "netbsd",
+-                target_os = "openbsd",
+-                target_os = "cygwin",
++            // The PS4 kernel predates SOCK_CLOEXEC and accept4.
++            all(
++                any(
++                    target_os = "android",
++                    target_os = "dragonfly",
++                    target_os = "freebsd",
++                    target_os = "illumos",
++                    target_os = "linux",
++                    target_os = "hurd",
++                    target_os = "netbsd",
++                    target_os = "openbsd",
++                    target_os = "cygwin",
++                ),
++                not(target_vendor = "scei"),
+             ) => unsafe {
+                 let fd =
+                     cvt_r(|| libc::accept4(self.as_raw_fd(), storage, len, libc::SOCK_CLOEXEC))?;

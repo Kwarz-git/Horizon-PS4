@@ -1,0 +1,11 @@
+--- a/library/std/src/sys/fs/unix.rs	2026-12-30 12:24:54.557210524 +0000
++++ b/library/std/src/sys/fs/unix.rs	2026-12-30 12:24:54.563032401 +0000
+@@ -918,7 +918,7 @@
+                         target_os = "netbsd",
+                         target_os = "openbsd",
+                     ))]
+-                    d_ino: (*entry_ptr).d_fileno,
++                    d_ino: (*entry_ptr).d_fileno.into(),
+                     #[cfg(any(target_os = "nuttx", target_os = "vita",))]
+                     d_ino: 0,
+                     #[cfg(not(any(

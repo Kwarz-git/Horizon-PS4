@@ -1,0 +1,54 @@
+# Rust `std` on PS4
+
+Horizon needs Rust's standard library, which has no PS4 target. This builds it as a FreeBSD target,
+against [OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain).
+
+## Build
+
+Linux, with `clang-18`, `lld-18`, `llvm-18` and `rustup`:
+
+```bash
+rustup toolchain install 1.100.1 --component rust-src
+export OPENORBIS=/path/to/OpenOrbis/PS4Toolchain   # release v0.5.2
+./package.sh std-probe HRZN00001 "Horizon std probe"
+```
+
+The package lands in `std-probe/out/`. OpenOrbis' `PkgTool.Core` needs OpenSSL 1.1: on a recent
+distribution, put a copy of it in `LD_LIBRARY_PATH`.
+
+## Test on a console
+
+1. Install the `.pkg` and start it. The screen stays black: this program draws nothing.
+2. After about ten seconds, fetch `/data/horizon_std_probe.txt` over FTP.
+3. Close the application.
+
+Each check writes `run`, then `ok` or `FAIL`. A `run` with nothing after it is where it crashed.
+
+## Results so far (shadPS4 0.22.0, not a console)
+
+| Check | Result |
+|---|---|
+| errors, memory (512 MiB), threads, time, files, hashing | pass |
+| network (TCP on loopback) | `bind` fails with error 13, cause not established |
+
+Limits of the emulator run: `sceRandomGetRandomNumber`, `poll`, `getsockname` and
+`cpuset_getaffinity` are stubs there, so nothing is proven about them.
+
+## What is in here
+
+| Path | Contents |
+|---|---|
+| `x86_64-scei-ps4.json` | The Rust target: AMD Jaguar, FreeBSD ABI, no native TLS |
+| `std-patches/` | The changes to `std`: the console's kernel is an old FreeBSD (9) |
+| `shim/freebsd_shim.c` | Symbols `std` expects, and OpenOrbis libc functions that cannot work |
+| `shim/heap.c` | The heap: dlmalloc over direct memory |
+| `build.sh`, `package.sh` | Cross-compiling and packaging |
+
+Known gaps: host name resolution (OpenOrbis' `getaddrinfo` uses Linux layouts); the heap is one
+fixed block of at most 2 GiB, to be sized again once the GPU driver is in.
+
+## Credits
+
+`third_party/dlmalloc` is Doug Lea's allocator (MIT-0). The FreeBSD-versus-musl pitfalls were
+documented by [ps4-kit](https://github.com/iHaiDeeZ/ps4-kit) (MIT), and the link and package
+recipe follows OpenOrbis' samples.
