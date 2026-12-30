@@ -118,6 +118,9 @@ fn files() -> Result<String, String> {
     let left = if fs::metadata(&b).is_ok() { &b } else { &a };
     step("remove_file", fs::remove_file(left).map(done));
     step("remove_dir", fs::remove_dir(dir).map(done));
+    step("symlink_metadata", fs::create_dir(dir)
+        .and_then(|()| fs::symlink_metadata(dir))
+        .and_then(|m| fs::remove_dir(dir).map(|()| format!("is_dir {}", m.is_dir()))));
     step("remove_dir_all", fs::create_dir(dir)
         .and_then(|()| fs::write(&a, b"x"))
         .and_then(|()| fs::remove_dir_all(dir))
@@ -154,6 +157,40 @@ fn memory() -> Result<String, String> {
         .ok_or("contents".to_owned())
 }
 
+/// The kernel's own answers, without `std` or the shim in between: what explains a failure above.
+fn kernel() -> Result<String, String> {
+    unsafe extern "C" {
+        fn lstat(path: *const u8, out: *mut u8) -> i32;
+        fn socket(domain: i32, kind: i32, protocol: i32) -> i32;
+        fn bind(fd: i32, address: *const u8, length: u32) -> i32;
+        fn listen(fd: i32, backlog: i32) -> i32;
+        fn close(fd: i32) -> i32;
+    }
+    let outcome = |result: i32| match result {
+        0 => "ok".to_owned(),
+        _ => std::io::Error::last_os_error().to_string(),
+    };
+    let mut status = [0u8; 256];
+    // SAFETY: the path ends in a zero and the buffer is larger than the kernel's stat structure.
+    let linked = outcome(unsafe { lstat(c"/data".as_ptr().cast(), status.as_mut_ptr()) });
+    report(&format!("     kernel/lstat: {linked}"));
+    // sockaddr_in: length, AF_INET, port, 127.0.0.1, padding.
+    for (length_byte, port) in [(0u8, 27322u16), (16, 27323)] {
+        let [high, low] = port.to_be_bytes();
+        let address = [length_byte, 2, high, low, 127, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+        // SAFETY: a whole sockaddr_in that outlives the calls, on a socket closed here.
+        let (bound, listening) = unsafe {
+            let fd = socket(2, 1, 0);
+            let bound = outcome(bind(fd, address.as_ptr(), 16));
+            let listening = outcome(listen(fd, 128));
+            close(fd);
+            (bound, listening)
+        };
+        report(&format!("     kernel/bind with length {length_byte}: {bound}, listen: {listening}"));
+    }
+    Ok("answers above".to_owned())
+}
+
 fn network() -> Result<String, String> {
     let at = |step: &'static str| move |e: std::io::Error| format!("{step}: {e}");
     // A fixed port: shadPS4 does not implement getsockname.
@@ -179,13 +216,14 @@ extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
     let _ = fs::remove_file(REPORT);
     notify("Horizon : test en cours...");
     report("Horizon PS4 std probe");
-    let tests: [(&str, fn() -> Result<String, String>); 7] = [
+    let tests: [(&str, fn() -> Result<String, String>); 8] = [
         ("errors", errors),
         ("memory", memory),
         ("threads", threads),
         ("time", time),
         ("files", files),
         ("hashing", hashing),
+        ("kernel", kernel),
         ("network", network),
     ];
     let mut passed = 0;

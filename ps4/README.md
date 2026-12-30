@@ -25,11 +25,12 @@ distribution, put a copy of it in `LD_LIBRARY_PATH`.
 
 Each check writes `run`, then `ok` or `FAIL`. A `run` with nothing after it is where it crashed.
 
-## Results on a console (PS4 Slim, first run)
+## Results on a console (PS4 Slim)
 
-errors, memory, threads and time pass. `files` failed with error 1 (operation not permitted; which
-operation is not known yet) and `hashing` crashed: `sceRandomGetRandomNumber` kills an application
-that has not loaded libSceRandom. Randomness now comes from the kernel; not yet run again.
+errors, memory, threads, time, hashing and eight file operations pass. Refused on the second run:
+`remove_dir_all` (operation not permitted, probably `lstat`) and `bind` (invalid argument, probably
+the address length that `std` leaves at zero). Both are worked around; not yet run again.
+`sceRandomGetRandomNumber` must not be called without loading libSceRandom: it killed the first run.
 
 ## Results in the emulator (shadPS4 0.22.0)
 

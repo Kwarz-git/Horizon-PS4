@@ -23,7 +23,17 @@ void free(void *pointer);
 int compat_stat(const char *path, void *out) __asm__("stat@FBSD_1.0");
 int compat_stat(const char *path, void *out) { return stat(path, out); }
 int compat_lstat(const char *path, void *out) __asm__("lstat@FBSD_1.0");
-int compat_lstat(const char *path, void *out) { return lstat(path, out); }
+/* The console refuses lstat to applications. Opening without following links gives the same answer:
+ * it fails on a symbolic link, so a link is never mistaken for what it points to. */
+int compat_lstat(const char *path, void *out) {
+    int result = lstat(path, out);
+    if (result == 0 || *__error() != 1 /* EPERM */) return result;
+    int fd = open(path, 0x100 /* O_NOFOLLOW */ | 0x4 /* O_NONBLOCK */);
+    if (fd < 0) return -1;
+    result = fstat(fd, out);
+    close(fd);
+    return result;
+}
 int compat_fstat(int fd, void *out) __asm__("fstat@FBSD_1.0");
 int compat_fstat(int fd, void *out) { return fstat(fd, out); }
 
