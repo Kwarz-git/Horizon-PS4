@@ -12,5 +12,13 @@ fi
 git -C "$work" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$work" fetch -q --depth 1 origin "$commit"
 git -C "$work" checkout -q -f "$commit"
 git -C "$work" clean -qfd
+# winit gets a PS4 platform: a copy of the released crate (cargo checks it against Cargo.lock),
+# with winit/ps4.rs added and the patches of patches/ applied to it.
+cargo fetch -q --locked --manifest-path "$work/Cargo.toml"
+winit=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/winit-0.30.13)
+mkdir -p "$work/third_party"
+cp -r "${winit[0]}" "$work/third_party/winit"
+mkdir "$work/third_party/winit/src/platform_impl/ps4"
+cp "$here/winit/ps4.rs" "$work/third_party/winit/src/platform_impl/ps4/mod.rs"
 for patch in "$here"/patches/*.patch; do git -C "$work" apply "$patch"; done
 echo "Horizon $commit with $(ls "$here"/patches/*.patch | wc -l) patch(es) in $work"
