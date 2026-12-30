@@ -80,9 +80,11 @@ OPENORBIS=... MESA_BUILD=$PWD/mesa/work/build ./package.sh gpu-probe HRZN00002 "
 The program shows a plain dark blue screen (VideoOut alone), then draws a triangle with Vulkan and
 shows it. It writes `/data/horizon_gpu_probe.txt`; the driver writes
 `/data/horizon_gpu/radv-ps4.log`. In shadPS4 the screen and the Vulkan instance work, then the driver
-cannot resolve libSceGnmDriver's functions, an emulator limit. **Not yet run on a console.**
+cannot resolve libSceGnmDriver's functions, an emulator limit. **It works on a PS4 Slim**: the triangle is on screen, and the driver reports
+`AMD Liverpool (PS4) (RADV BONAIRE)`.
 
-The link needed a few things beyond the driver archives (see `build.sh`, `package.sh`, the shim):
-OpenOrbis' linker script leaves `.data.*` sections apart and the console then sees zeros; the
-kernel's `pthread_once` overflows the headers' 4-byte type; the package uses ps4-kit's program
-authority ID and authentication info, under which the GPU gets its direct memory.
+The link needed a few things beyond the driver archives (see `build.sh` and the shim): OpenOrbis'
+linker script leaves `.data.*` sections apart and the console then sees zeros, and the kernel's
+`pthread_once` overflows the headers' 4-byte type. ps4-kit's program authority ID and
+authentication info must not be used here: with them `sceVideoOutOpen` crashed the console, with
+or without the driver linked. `--no-default-features` builds the screen test alone.

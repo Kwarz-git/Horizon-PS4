@@ -11,8 +11,8 @@ files: you need your own copy of Minecraft: Java Edition. Not affiliated with Mo
 | Step | State |
 |---|---|
 | Rust `std` on PS4, packaged as a `.pkg` | Every check passes on a PS4 Slim |
-| Vulkan driver (Mesa RADV) | Links into a program; not yet run on a console |
-| Vulkan triangle from Rust | Built; waiting for a console run |
+| Vulkan driver (Mesa RADV) | Works on a PS4 Slim |
+| Vulkan triangle from Rust | Works on a PS4 Slim |
 | `wgpu` presenting to the television | To do |
 | Horizon's client: menu, controller, sound, world | To do |
 

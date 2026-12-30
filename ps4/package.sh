@@ -16,15 +16,10 @@ elf="$out/$name.elf"
 rm -rf "$out"; mkdir -p "$out/sce_sys/about" "$out/sce_module"
 # The executable cargo just linked.
 cp "$here/$crate/target/x86_64-scei-ps4/release/$name" "$elf"
-# ps4-kit's program authority ID and authentication info. PS4_IDENTITY=sdk: the SDK's default ID.
-if [ "${PS4_IDENTITY:-kit}" = sdk ]; then
-    identity=(--paid 0x3800000000000011)
-else
-    identity=(--paid 0x3800000000000035 --authinfo
-        000000000000000000000000001C004000FF000000000080000000000000000000000000000000000000008000400040000000000000008000000000000000080040FFFF000000F000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)
-fi
+# The SDK's default program authority ID. ps4-kit's own ID and authentication info made
+# sceVideoOutOpen crash on a PS4 Slim (CE-34878-0), so they are not used.
 "$OPENORBIS/bin/linux/create-fself" -in="$elf" -out="$out/$name.oelf" \
-    --eboot "$out/eboot.bin" "${identity[@]}"
+    --eboot "$out/eboot.bin" --paid 0x3800000000000011
 # A second writable segment makes the console refuse to start the program (CE-41839-5).
 [ "$(llvm-readelf-18 -lW "$out/$name.oelf" | grep -cE '^ *LOAD .* RW ')" = 1 ] ||
     { echo "$name.oelf: expected one writable segment" >&2; exit 1; }
