@@ -1,7 +1,8 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
- * realpath, readlink, futimens, utimensat and getrandom (horizon-game's build script). */
+ * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo and freeaddrinfo
+ * (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -148,6 +149,7 @@ char *__wrap_getcwd(char *buffer, size_t size) {
  * The console's folders hold no links, so the path only needs to be made absolute and tidy. */
 int stat(const char *path, void *out);
 void *malloc(size_t size);
+void free(void *pointer);
 char *__wrap_realpath(const char *path, char *resolved) {
     char full[2048], tidy[1024];
     size_t at = 0, length = 0;
@@ -205,6 +207,100 @@ int __wrap_utimensat(int directory, const char *path, const void *times, int fla
 int __wrap_futimens(int fd, const void *times) {
     (void)fd, (void)times; /* The file keeps the time it was written. */
     return 0;
+}
+
+/* Name resolution. The SDK's `getaddrinfo` reads files and lays its answer out as Linux does;
+ * this one asks the system's resolver (libSceNet) and answers as FreeBSD lays it out, which is
+ * what `std` reads. IPv4 only. */
+int sceNetInit(void);
+int sceNetPoolCreate(const char *name, int size, int flags);
+int sceNetPoolDestroy(int pool);
+int sceNetResolverCreate(const char *name, int pool, int flags);
+int sceNetResolverStartNtoa(int resolver, const char *host, void *address, int timeout, int retries, int flags);
+int sceNetResolverDestroy(int resolver);
+
+struct address_v4 {
+    uint8_t length, family;
+    uint8_t port[2];
+    uint8_t address[4];
+    uint8_t zero[8];
+};
+struct address_info {
+    int flags, family, socket_type, protocol;
+    uint32_t address_length;
+    char *canonical_name;
+    struct address_v4 *address;
+    struct address_info *next;
+};
+
+/* 1 if `text` is a dotted IPv4 address, written into `out`. */
+static int dotted(const char *text, uint8_t out[4]) {
+    for (int part = 0; part < 4; part++) {
+        unsigned value = 0, digits = 0;
+        for (; *text >= '0' && *text <= '9' && digits < 4; text++, digits++)
+            value = value * 10 + (unsigned)(*text - '0');
+        if (!digits || value > 255 || *text != (part < 3 ? '.' : 0)) return 0;
+        text++;
+        out[part] = (uint8_t)value;
+    }
+    return 1;
+}
+
+static int resolve(const char *host, uint8_t out[4]) {
+    if (dotted(host, out)) return 0;
+    sceNetInit(); /* fails harmlessly when already done */
+    int pool = sceNetPoolCreate("resolver", 16 * 1024, 0);
+    if (pool < 0) return pool;
+    int result = sceNetResolverCreate("resolver", pool, 0);
+    if (result >= 0) {
+        int resolver = result;
+        result = sceNetResolverStartNtoa(resolver, host, out, 3 * 1000 * 1000, 3, 0);
+        sceNetResolverDestroy(resolver);
+    }
+    sceNetPoolDestroy(pool);
+    return result;
+}
+
+int __wrap_getaddrinfo(const char *host, const char *service, const struct address_info *hints,
+                       struct address_info **found) {
+    uint8_t address[4] = {127, 0, 0, 1};
+    unsigned port = 0;
+    for (size_t i = 0; service && service[i]; i++) {
+        if (service[i] < '0' || service[i] > '9' || port > 65535) return 9 /* EAI_SERVICE */;
+        port = port * 10 + (unsigned)(service[i] - '0');
+    }
+    if (hints && hints->family != 0 && hints->family != 2 /* AF_INET */) return 8 /* EAI_NONAME */;
+    if (host) {
+        int error = resolve(host, address);
+        if (error < 0) {
+            say("boot: cannot resolve %.200s: 0x%x", host, error);
+            return 8 /* EAI_NONAME */;
+        }
+    } else if (hints && (hints->flags & 1 /* AI_PASSIVE */)) {
+        address[0] = address[3] = 0;
+    }
+    struct {
+        struct address_info info;
+        struct address_v4 address;
+    } *answer = malloc(sizeof *answer);
+    if (!answer) return 6 /* EAI_MEMORY */;
+    answer->address = (struct address_v4){sizeof answer->address, 2,
+                                          {(uint8_t)(port >> 8), (uint8_t)port},
+                                          {address[0], address[1], address[2], address[3]},
+                                          {0}};
+    int type = hints && hints->socket_type ? hints->socket_type : 1 /* SOCK_STREAM */;
+    answer->info = (struct address_info){0, 2, type, type == 2 ? 17 : 6,
+                                         sizeof answer->address, NULL, &answer->address, NULL};
+    *found = &answer->info;
+    return 0;
+}
+
+void __wrap_freeaddrinfo(struct address_info *found) {
+    while (found) {
+        struct address_info *next = found->next;
+        free(found);
+        found = next;
+    }
 }
 
 int __real_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length);
