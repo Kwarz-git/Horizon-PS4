@@ -1,8 +1,17 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 73536115..fbafb40b 100644
+index 73536115..56b50c8a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -143,6 +143,10 @@ pp-rs = { path = "third_party/pp-rs" }
+@@ -133,6 +133,8 @@ large_enum_variant = "allow"
+ # Below GLSL 4.20 it offers no compute or storage and assigns the binding slots after linking.
+ # Drop this and the folder once a wgpu release has these fixes.
+ [patch.crates-io]
++# cpal 0.16.0 with a PS4 host (ps4/horizon/cpal/ps4.rs).
++cpal = { path = "third_party/cpal" }
+ wgpu-hal = { path = "third_party/wgpu-hal" }
+ # naga 31.0.1, with GLSL, SPIR-V and pipeline override fixes (THIRD_PARTY_NOTICES.md).
+ naga = { path = "third_party/naga" }
+@@ -143,6 +145,10 @@ pp-rs = { path = "third_party/pp-rs" }
  # game died before main on CPUs without it (Core 2, #7264; THIRD_PARTY_NOTICES.md). Drop this and
  # the folder once a libmimalloc-sys release has microsoft/mimalloc#1291's fix.
  libmimalloc-sys = { path = "third_party/libmimalloc-sys" }

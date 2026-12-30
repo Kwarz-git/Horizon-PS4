@@ -1,0 +1,101 @@
+--- a/third_party/cpal/Cargo.toml
++++ b/third_party/cpal/Cargo.toml
+@@ -97,18 +97,18 @@
+     "AudioContextState",
+ ]
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"))'.dependencies.alsa]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"), not(target_vendor = "scei")))'.dependencies.alsa]
+ version = "0.9"
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"))'.dependencies.audio_thread_priority]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"), not(target_vendor = "scei")))'.dependencies.audio_thread_priority]
+ version = "0.33.0"
+ optional = true
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"))'.dependencies.jack]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"), not(target_vendor = "scei")))'.dependencies.jack]
+ version = "0.13.0"
+ optional = true
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"))'.dependencies.libc]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd"), not(target_vendor = "scei")))'.dependencies.libc]
+ version = "0.2"
+ 
+ [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.mach2]
+--- a/third_party/cpal/src/host/mod.rs
++++ b/third_party/cpal/src/host/mod.rs
+@@ -1,10 +1,13 @@
+ #[cfg(target_os = "android")]
+ pub(crate) mod aaudio;
+-#[cfg(any(
+-    target_os = "linux",
+-    target_os = "dragonfly",
+-    target_os = "freebsd",
+-    target_os = "netbsd"
++#[cfg(all(
++    any(
++        target_os = "linux",
++        target_os = "dragonfly",
++        target_os = "freebsd",
++        target_os = "netbsd"
++    ),
++    not(target_vendor = "scei")
+ ))]
+ pub(crate) mod alsa;
+ #[cfg(all(windows, feature = "asio"))]
+@@ -20,10 +23,13 @@
+         target_os = "freebsd",
+         target_os = "netbsd"
+     ),
+-    feature = "jack"
++    feature = "jack",
++    not(target_vendor = "scei")
+ ))]
+ pub(crate) mod jack;
+ pub(crate) mod null;
++#[cfg(target_vendor = "scei")]
++pub(crate) mod ps4;
+ #[cfg(windows)]
+ pub(crate) mod wasapi;
+ #[cfg(all(target_arch = "wasm32", feature = "wasm-bindgen"))]
+--- a/third_party/cpal/src/platform/mod.rs
++++ b/third_party/cpal/src/platform/mod.rs
+@@ -590,11 +590,32 @@
+ }
+ 
+ // TODO: Add pulseaudio and jack here eventually.
+-#[cfg(any(
+-    target_os = "linux",
+-    target_os = "dragonfly",
+-    target_os = "freebsd",
+-    target_os = "netbsd"
++#[cfg(target_vendor = "scei")]
++mod platform_impl {
++    pub use crate::host::ps4::{
++        Device as Ps4Device, Devices as Ps4Devices, Host as Ps4Host, Stream as Ps4Stream,
++        SupportedInputConfigs as Ps4SupportedInputConfigs,
++        SupportedOutputConfigs as Ps4SupportedOutputConfigs,
++    };
++
++    impl_platform_host!(Ps4 ps4 "PS4");
++
++    /// The default host for the current compilation target platform.
++    pub fn default_host() -> Host {
++        Ps4Host::new()
++            .expect("the default host should always be available")
++            .into()
++    }
++}
++
++#[cfg(all(
++    any(
++        target_os = "linux",
++        target_os = "dragonfly",
++        target_os = "freebsd",
++        target_os = "netbsd"
++    ),
++    not(target_vendor = "scei")
+ ))]
+ mod platform_impl {
+     pub use crate::host::alsa::{

@@ -25,5 +25,10 @@ gilrs=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/gilrs-core-0.6.8)
 cp -r "${gilrs[0]}" "$work/third_party/gilrs-core"
 mkdir "$work/third_party/gilrs-core/src/platform/ps4"
 cp "$here/gilrs/ps4.rs" "$work/third_party/gilrs-core/src/platform/ps4/mod.rs"
+# And the audio library, with cpal/ps4.rs.
+cpal=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/cpal-0.16.0)
+cp -r "${cpal[0]}" "$work/third_party/cpal"
+mkdir "$work/third_party/cpal/src/host/ps4"
+cp "$here/cpal/ps4.rs" "$work/third_party/cpal/src/host/ps4/mod.rs"
 for patch in "$here"/patches/*.patch; do git -C "$work" apply "$patch"; done
 echo "Horizon $commit with $(ls "$here"/patches/*.patch | wc -l) patch(es) in $work"
