@@ -1,7 +1,7 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
- * realpath, readlink and futimens (horizon-game's build script). */
+ * realpath, readlink, futimens, utimensat and getrandom (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -191,6 +191,16 @@ long __wrap_readlink(const char *path, char *out, size_t size) {
     _Alignas(8) char information[256];
     if (stat(path, information) == 0) *__error() = 22 /* EINVAL: not a link */;
     return -1;
+}
+void arc4random_buf(void *out, size_t length);
+long __wrap_getrandom(void *out, size_t length, unsigned flags) {
+    (void)flags;
+    arc4random_buf(out, length);
+    return (long)length;
+}
+int __wrap_utimensat(int directory, const char *path, const void *times, int flags) {
+    (void)directory, (void)path, (void)times, (void)flags;
+    return 0;
 }
 int __wrap_futimens(int fd, const void *times) {
     (void)fd, (void)times; /* The file keeps the time it was written. */
