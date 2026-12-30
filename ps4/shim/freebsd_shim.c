@@ -237,8 +237,15 @@ int __xuname(int size, void *out) {
 }
 
 /* Hooks of the Mesa driver for its host program; a program that wants them defines its own. */
-int printf(const char *format, ...);
+long write(int fd, const void *buffer, size_t size);
 __attribute__((weak)) void ps4_boot_trace(const char *line);
-__attribute__((weak)) void ps4_boot_trace(const char *line) { printf("mesa: %s\n", line); }
+/* Not through stdio: the game's build sends what `write` is given to its report. */
+__attribute__((weak)) void ps4_boot_trace(const char *line) {
+    size_t length = 0;
+    while (line[length]) length++;
+    write(2, "mesa: ", 6);
+    write(2, line, length);
+    write(2, "\n", 1);
+}
 __attribute__((weak)) void ps4_boost_thread(void);
 __attribute__((weak)) void ps4_boost_thread(void) {}
