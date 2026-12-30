@@ -3,7 +3,7 @@
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
  * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo, freeaddrinfo,
  * socket, accept4, connect
- * ioctl and fcntl
+ * ioctl, fcntl, setsockopt, getsockopt, getpeername, getsockname, poll, send and recv
  * (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
@@ -358,13 +358,80 @@ int __wrap_connect(int socket, const void *address, uint32_t length) {
     return result;
 }
 
+/* While networking is being worked on: names every socket operation that fails, but for the
+ * errors that only mean "not yet". Leaves `errno` as it found it. */
+static void refused(const char *what, int fd, int detail) {
+    static int said;
+    int error = *__error();
+    if (error != 35 /* EAGAIN */ && error != 36 /* EINPROGRESS */ && error != 4 /* EINTR */ &&
+        error != 60 /* ETIMEDOUT */ && said < 60) {
+        said++;
+        say("boot: %s on %d (0x%x) failed: error %d", what, fd, detail, error);
+    }
+    *__error() = error;
+}
+
+int __real_setsockopt(int socket, int level, int name, const void *value, uint32_t length);
+int __wrap_setsockopt(int socket, int level, int name, const void *value, uint32_t length) {
+    int result = __real_setsockopt(socket, level, name, value, length);
+    if (result == 0) return 0;
+    refused("setsockopt", socket, level << 16 | name);
+    /* The console's own form of SO_RCVTIMEO and SO_SNDTIMEO: microseconds in an int. */
+    if (level == 0xffff && (name == 0x1005 || name == 0x1006) && length == 2 * sizeof(long)) {
+        const long *time = value;
+        int microseconds = (int)(time[0] * 1000000 + time[1]);
+        result = __real_setsockopt(socket, level, name, &microseconds, sizeof microseconds);
+        if (result) refused("setsockopt in microseconds", socket, name);
+    }
+    return result;
+}
+int __real_getsockopt(int socket, int level, int name, void *value, uint32_t *length);
+int __wrap_getsockopt(int socket, int level, int name, void *value, uint32_t *length) {
+    int result = __real_getsockopt(socket, level, name, value, length);
+    if (result) refused("getsockopt", socket, level << 16 | name);
+    return result;
+}
+int __real_getpeername(int socket, void *address, uint32_t *length);
+int __wrap_getpeername(int socket, void *address, uint32_t *length) {
+    int result = __real_getpeername(socket, address, length);
+    if (result) refused("getpeername", socket, 0);
+    return result;
+}
+int __real_getsockname(int socket, void *address, uint32_t *length);
+int __wrap_getsockname(int socket, void *address, uint32_t *length) {
+    int result = __real_getsockname(socket, address, length);
+    if (result) refused("getsockname", socket, 0);
+    return result;
+}
+int __real_poll(void *fds, unsigned int count, int timeout);
+int __wrap_poll(void *fds, unsigned int count, int timeout) {
+    int result = __real_poll(fds, count, timeout);
+    if (result < 0) refused("poll", (int)count, timeout);
+    return result;
+}
+long __real_send(int socket, const void *data, unsigned long length, int flags);
+long __wrap_send(int socket, const void *data, unsigned long length, int flags) {
+    long result = __real_send(socket, data, length, flags);
+    if (result >= 0) return result;
+    refused("send", socket, flags);
+    if (*__error() == 22 && flags) result = __real_send(socket, data, length, 0);
+    return result;
+}
+long __real_recv(int socket, void *data, unsigned long length, int flags);
+long __wrap_recv(int socket, void *data, unsigned long length, int flags) {
+    long result = __real_recv(socket, data, length, flags);
+    if (result < 0) refused("recv", socket, flags);
+    return result;
+}
+
 /* `std` duplicates a socket or a file with `F_DUPFD_CLOEXEC`, which the console's kernel does
  * not know (error 22). The plain duplication does: close-on-exec means nothing here. */
 int __real_fcntl(int fd, int command, ...);
 int __wrap_fcntl(int fd, int command, long argument) {
     int result = __real_fcntl(fd, command, argument);
     if (result < 0 && command == 17 /* F_DUPFD_CLOEXEC */ && *__error() == 22)
-        return __real_fcntl(fd, 0 /* F_DUPFD */, argument);
+        result = __real_fcntl(fd, 0 /* F_DUPFD */, argument);
+    if (result < 0) refused("fcntl", fd, command);
     return result;
 }
 
@@ -553,6 +620,7 @@ int __wrap_main(int argc, char **argv) {
     say("boot: main (argc %d)", argc);
     notify("Horizon 2 : preparation faite");
     atexit(ended);
+    say("boot: built " __DATE__ " " __TIME__);
     say("boot: network library 0x%x", sceNetInit());
     check_timeouts();
     void *beating;
