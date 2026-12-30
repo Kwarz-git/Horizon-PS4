@@ -15,7 +15,7 @@ out="$here/$crate/out"
 elf="$out/$name.elf"
 rm -rf "$out"; mkdir -p "$out/sce_sys/about" "$out/sce_module"
 # The executable cargo just linked.
-cp "$here/$crate/target/x86_64-scei-ps4/release/$name" "$elf"
+cp "$here/$crate/target/x86_64-scei-freebsd/release/$name" "$elf"
 # The SDK's default program authority ID. ps4-kit's own ID and authentication info made
 # sceVideoOutOpen crash on a PS4 Slim (CE-34878-0), so they are not used.
 "$OPENORBIS/bin/linux/create-fself" -in="$elf" -out="$out/$name.oelf" \

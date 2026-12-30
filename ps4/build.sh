@@ -58,18 +58,18 @@ CARGO_ENCODED_RUSTFLAGS="$(IFS=$'\x1f'; echo "${flags[*]}")"
 export CARGO_ENCODED_RUSTFLAGS
 
 # C code of dependencies (built by the `cc` crate) is compiled against the console's headers.
-export CC_x86_64_scei_ps4=clang-18 CXX_x86_64_scei_ps4=clang++-18 AR_x86_64_scei_ps4=llvm-ar-18
+export CC_x86_64_scei_freebsd=clang-18 CXX_x86_64_scei_freebsd=clang++-18 AR_x86_64_scei_freebsd=llvm-ar-18
 # With a Mesa build next to it, ps4-kit's corrected libc headers come first.
 overlay=()
 if [ -n "${MESA_BUILD:-}" ] && [ -d "$MESA_BUILD/../sysroot/libc-overlay" ]; then
     overlay=(-isystem "$MESA_BUILD/../sysroot/libc-overlay")
 fi
-export CFLAGS_x86_64_scei_ps4="--target=x86_64-pc-freebsd12-elf -include $here/shim/missing.h -march=btver2 -funwind-tables -D__PS4__ -D__OPENORBIS__ -D_BSD_SOURCE -D__BSD_VISIBLE -isysroot $OPENORBIS ${overlay[*]} -isystem $OPENORBIS/include"
-export CXXFLAGS_x86_64_scei_ps4="-nostdinc++ -isystem $OPENORBIS/include/c++/v1 $CFLAGS_x86_64_scei_ps4"
+export CFLAGS_x86_64_scei_freebsd="--target=x86_64-pc-freebsd12-elf -include $here/shim/missing.h -march=btver2 -funwind-tables -D__PS4__ -D__OPENORBIS__ -D_BSD_SOURCE -D__BSD_VISIBLE -isysroot $OPENORBIS ${overlay[*]} -isystem $OPENORBIS/include"
+export CXXFLAGS_x86_64_scei_freebsd="-nostdinc++ -isystem $OPENORBIS/include/c++/v1 $CFLAGS_x86_64_scei_freebsd"
 export RUSTC_BOOTSTRAP=1 __CARGO_TESTS_ONLY_SRC_ROOT="$src/library"
 
 cd "$here/$crate"
 # CARGO_ARGS: extra arguments for cargo, e.g. --no-default-features.
 # shellcheck disable=SC2086
-cargo "${CARGO_COMMAND:-build}" --release ${CARGO_ARGS:-} --target "$here/x86_64-scei-ps4.json" \
+cargo "${CARGO_COMMAND:-build}" --release ${CARGO_ARGS:-} --target "$here/x86_64-scei-freebsd.json" \
     -Zbuild-std=std,panic_abort -Zjson-target-spec

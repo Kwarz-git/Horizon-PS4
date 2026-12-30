@@ -47,7 +47,7 @@ Limits of the emulator run: `poll`, `getsockname` and
 
 | Path | Contents |
 |---|---|
-| `x86_64-scei-ps4.json` | The Rust target: AMD Jaguar, FreeBSD ABI, no native TLS |
+| `x86_64-scei-freebsd.json` | The Rust target: AMD Jaguar, FreeBSD ABI, no native TLS |
 | `std-patches/` | The changes to `std`: the console's kernel is an old FreeBSD (9) |
 | `shim/freebsd_shim.c` | Symbols `std` expects, and OpenOrbis libc functions that cannot work |
 | `shim/heap.c` | The heap: dlmalloc over direct memory |
