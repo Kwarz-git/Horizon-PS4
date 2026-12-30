@@ -1,6 +1,6 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
- * Linked with --wrap of main, sysctl and getcwd (horizon-game's build script). */
+ * Linked with --wrap of main, sysctl, getcwd and chdir (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -13,7 +13,6 @@ int dup2(int from, int to);
 long write(int fd, const void *buffer, size_t size);
 int fsync(int fd);
 int mkdir(const char *path, unsigned mode);
-int chdir(const char *path);
 int setenv(const char *name, const char *value, int overwrite);
 int atexit(void (*handler)(void));
 int *__error(void);
@@ -101,14 +100,34 @@ static void ended(void) {
     sleep(5);
 }
 
-/* The console has no working directory to report: relative paths are taken from HOME. */
+/* The console neither changes nor reports an application's working directory. The game sets one
+ * and builds absolute paths from it, so it is remembered here. Relative paths given to the
+ * kernel do not follow it. */
+static char directory[1024] = HOME;
+int __wrap_chdir(const char *path) {
+    size_t at = 0;
+    if (path[0] != '/') {
+        while (directory[at]) at++;
+        directory[at++] = '/';
+    }
+    for (size_t i = 0; path[i]; i++) {
+        if (at >= sizeof directory - 1) {
+            *__error() = 63 /* ENAMETOOLONG */;
+            return -1;
+        }
+        directory[at++] = path[i];
+    }
+    directory[at] = 0;
+    return 0;
+}
 char *__wrap_getcwd(char *buffer, size_t size) {
-    static const char home[] = HOME;
-    if (!buffer || size < sizeof home) {
+    size_t length = 0;
+    while (directory[length]) length++;
+    if (!buffer || size <= length) {
         *__error() = 34 /* ERANGE */;
         return NULL;
     }
-    for (size_t i = 0; i < sizeof home; i++) buffer[i] = home[i];
+    for (size_t i = 0; i <= length; i++) buffer[i] = directory[i];
     return buffer;
 }
 
@@ -149,11 +168,12 @@ int __wrap_main(int argc, char **argv) {
     static const int signals[] = {4, 6, 8, 10, 11, 12};
     for (int i = 0; i < 6; i++) sigaction(signals[i], &action, NULL);
     mkdir(HOME, 0777);
-    int moved = chdir(HOME);
+    /* No program can be started on the console: the game then does without what they tell. */
+    setenv("HORIZON_NO_COMMAND_PROBES", "1", 1);
     setenv("HOME", HOME, 1);
     setenv("HORIZON_HOME", HOME, 1);
     setenv("RUST_BACKTRACE", "1", 1);
-    say("boot: main (argc %d, chdir %d)", argc, moved);
+    say("boot: main (argc %d)", argc);
     notify("Horizon : demarrage");
     atexit(ended);
     game.argc = argc, game.argv = argv;
