@@ -1,0 +1,525 @@
+diff --git a/crates/horizon-dualsense/Cargo.toml b/crates/horizon-dualsense/Cargo.toml
+index eaa18f89..6bc4684c 100644
+--- a/crates/horizon-dualsense/Cargo.toml
++++ b/crates/horizon-dualsense/Cargo.toml
+@@ -12,7 +12,7 @@ log = "0.4"
+ # hidapi has no iOS backend and its build script stops there, so the output's two
+ # dependencies go only to the targets that have one. On iOS the crate builds without
+ # output: the Link never opens.
+-[target.'cfg(not(target_os = "ios"))'.dependencies]
++[target.'cfg(not(any(target_os = "ios", target_vendor = "scei")))'.dependencies]
+ # MIT; bundles the C hidapi under its BSD licence option. hidraw on Linux (libudev, as gilrs),
+ # IOKit on macOS (opened shared, so gilrs keeps reading the pad), the HID API on Windows.
+ hidapi = { version = "2.6.7", default-features = false, features = ["linux-static-hidraw", "macos-shared-device"] }
+diff --git a/crates/horizon-dualsense/src/device.rs b/crates/horizon-dualsense/src/device.rs
+index e082e1f7..c1d286c1 100644
+--- a/crates/horizon-dualsense/src/device.rs
++++ b/crates/horizon-dualsense/src/device.rs
+@@ -1,20 +1,20 @@
+ //! The pad over hidapi, and the thread that writes to it: writes block (a Bluetooth report can
+ //! take milliseconds), so the game only hands over what the pad should do.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::retry::{RETRY_INTERVAL, RetryBudget};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::workers::{RUMBLE_WAIT, Workers};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::{DEFAULT_LIGHTBAR, Output, PLAYER_1, Vibration, is_dualsense};
+ use crate::{TRIGGER_OFF, TriggerEffect};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use hidapi::{BusType, HidApi, HidDevice, HidResult};
+ use std::sync::Arc;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use std::sync::atomic::AtomicBool;
+ use std::sync::atomic::{AtomicU8, Ordering};
+ use std::sync::mpsc::Sender;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use std::sync::mpsc::{self, RecvTimeoutError};
+ use std::time::Duration;
+ use std::time::Instant;
+@@ -26,7 +26,7 @@ pub enum Transport {
+ }
+ 
+ /// An open DualSense.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub struct DualSense {
+     device: HidDevice,
+     transport: Transport,
+@@ -44,7 +44,7 @@ pub fn bluetooth_allowed() -> bool {
+     cfg!(target_os = "linux") || std::env::var_os("HORIZON_DUALSENSE_BT").is_some_and(|v| v == "1")
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl DualSense {
+     /// The first DualSense hidapi lists, USB before Bluetooth (as SDL); `None` when there is
+     /// none, an error when it can't be opened (Linux without access to its hidraw node).
+@@ -132,7 +132,7 @@ pub type Rumble = Vec<([u8; 2], Duration)>;
+ 
+ // On iOS no thread reads the queue (the Link never opens); the variants stay so the
+ // Link's API is the same everywhere.
+-#[cfg_attr(target_os = "ios", allow(dead_code))]
++#[cfg_attr(any(target_os = "ios", target_vendor = "scei"), allow(dead_code))]
+ enum Message {
+     State(State),
+     /// And when the game sent it.
+@@ -141,7 +141,7 @@ enum Message {
+ }
+ 
+ /// The writer opens whichever DualSense it finds, so any two may have the same one.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub(crate) static WORKERS: Workers<()> = Workers::new(|(), ()| true);
+ 
+ /// The output thread. Dropping it doesn't wait: the thread frees the triggers, stops the motors
+@@ -151,14 +151,14 @@ pub struct Link {
+     tx: Option<Sender<Message>>,
+     /// 0: no pad open, else 1 + the transport.
+     open: Arc<AtomicU8>,
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     stop: Arc<AtomicBool>,
+ }
+ 
+ impl Link {
+     /// Start the thread and look for a DualSense. Where the output is turned off
+     /// ([`crate::output_allowed`]) no thread starts and the Link stays closed.
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     pub fn start() -> Link {
+         if !crate::output_allowed() {
+             return Link::closed();
+@@ -167,7 +167,7 @@ impl Link {
+     }
+ 
+     /// Run `writer` on a thread of its own, once no worker told to stop still has the pad.
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     fn spawn(
+         writer: impl FnOnce(Arc<AtomicU8>, Arc<AtomicBool>, mpsc::Receiver<Message>) + Send + 'static,
+     ) -> Link {
+@@ -193,7 +193,7 @@ impl Link {
+     }
+ 
+     /// No output on iOS: hidapi has no backend there. The Link never opens.
+-    #[cfg(target_os = "ios")]
++    #[cfg(any(target_os = "ios", target_vendor = "scei"))]
+     pub fn start() -> Link {
+         Link::closed()
+     }
+@@ -203,7 +203,7 @@ impl Link {
+         Link {
+             tx: None,
+             open: Arc::new(AtomicU8::new(0)),
+-            #[cfg(not(target_os = "ios"))]
++            #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+             stop: Arc::default(),
+         }
+     }
+@@ -239,7 +239,7 @@ impl Link {
+     }
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Drop for Link {
+     fn drop(&mut self) {
+         // The channel closes after this, which wakes the thread.
+@@ -249,10 +249,10 @@ impl Drop for Link {
+ 
+ /// Looks for the pad this many more times, a second apart, after a scan finds nothing (its
+ /// hidraw node may appear after the controller does).
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ const SCAN_TRIES: u32 = 5;
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ struct Writer {
+     api: Option<HidApi>,
+     pad: Option<Box<dyn Handle>>,
+@@ -273,7 +273,7 @@ struct Writer {
+     next_scan: Instant,
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ enum Lights {
+     /// Over Bluetooth, until the pad's clock says its animation is over (or this long after
+@@ -286,13 +286,13 @@ enum Lights {
+ 
+ /// The pad's sensor clock once its Bluetooth connection animation is over (SDL_hidapi_ps5.c's
+ /// `HIDAPI_DriverPS5_CheckPendingLEDReset`).
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ const ANIMATION_OVER: u32 = 10_200_000;
+ 
+ /// The sensor clock of a Bluetooth input report 0x31: its state block starts at byte 2 and
+ /// holds the clock at 27..31, little-endian (SDL's `PS5StatePacketCommon_t`, the kernel's
+ /// `dualsense_input_report`).
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ fn bluetooth_clock(report: &[u8]) -> Option<u32> {
+     match report {
+         [0x31, _, state @ ..] if state.len() >= 31 => {
+@@ -305,13 +305,13 @@ fn bluetooth_clock(report: &[u8]) -> Option<u32> {
+ /// What the writer needs from an open pad. It is a trait so the state machine can be tested
+ /// without hardware: hidapi's Windows back end can crash inside `hid_write` once the device is
+ /// gone, so every failure has to drop the handle.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ trait Handle: Send {
+     fn write(&mut self, out: &Output) -> HidResult<()>;
+     fn read(&self, buf: &mut [u8], millis: i32) -> HidResult<usize>;
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Handle for DualSense {
+     fn write(&mut self, out: &Output) -> HidResult<()> {
+         DualSense::write(self, out)
+@@ -322,7 +322,7 @@ impl Handle for DualSense {
+     }
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Writer {
+     fn new(open: Arc<AtomicU8>, stop: Arc<AtomicBool>) -> Self {
+         Writer {
+@@ -610,7 +610,7 @@ impl Writer {
+     }
+ }
+ 
+-#[cfg(all(test, not(target_os = "ios")))]
++#[cfg(all(test, not(any(target_os = "ios", target_vendor = "scei"))))]
+ mod tests {
+     use super::*;
+     use std::sync::atomic::AtomicUsize;
+diff --git a/crates/horizon-dualsense/src/lib.rs b/crates/horizon-dualsense/src/lib.rs
+index c23db64a..2e2de57b 100644
+--- a/crates/horizon-dualsense/src/lib.rs
++++ b/crates/horizon-dualsense/src/lib.rs
+@@ -17,15 +17,15 @@ pub mod dualshock;
+ /// "Rumble").
+ #[cfg(target_os = "linux")]
+ pub mod evdev;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub mod haptics;
+-#[cfg(target_os = "ios")]
++#[cfg(any(target_os = "ios", target_vendor = "scei"))]
+ #[path = "haptics_stub.rs"]
+ pub mod haptics;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ mod retry;
+ pub mod trigger;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ mod workers;
+ /// An Xbox One pad's output: its two handle motors and its two impulse triggers
+ /// (docs/controllers.md "Xbox One and DualShock 4 output").
+@@ -34,7 +34,7 @@ pub mod xbox;
+ pub use device::{Link, Transport};
+ use std::ffi::OsStr;
+ use std::time::Duration;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use std::time::Instant;
+ 
+ /// Sony's vendor ID and the DualSense's product IDs (the plain pad and the Edge).
+@@ -62,14 +62,14 @@ pub fn output_allowed() -> bool {
+ /// The game is quitting and has dropped its links: give their threads up to `limit` in all to stop
+ /// the motors and free the triggers, which the process's end would leave as they are.
+ pub fn finish(limit: Duration) {
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     {
+         let end = Instant::now() + limit;
+         device::WORKERS.finish(end);
+         xbox::device::WORKERS.finish(end);
+         haptics::WORKERS.finish(end);
+     }
+-    #[cfg(target_os = "ios")]
++    #[cfg(any(target_os = "ios", target_vendor = "scei"))]
+     let _ = limit;
+ }
+ 
+diff --git a/crates/horizon-dualsense/src/xbox.rs b/crates/horizon-dualsense/src/xbox.rs
+index 9b4fdb59..aa7b36b9 100644
+--- a/crates/horizon-dualsense/src/xbox.rs
++++ b/crates/horizon-dualsense/src/xbox.rs
+@@ -12,7 +12,7 @@ pub mod device;
+ #[cfg(windows)]
+ mod wgi;
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub use device::{Error, Xbox};
+ pub use device::{Link, Transport};
+ 
+diff --git a/crates/horizon-dualsense/src/xbox/device.rs b/crates/horizon-dualsense/src/xbox/device.rs
+index 7f5263cf..54f1afaa 100644
+--- a/crates/horizon-dualsense/src/xbox/device.rs
++++ b/crates/horizon-dualsense/src/xbox/device.rs
+@@ -1,33 +1,33 @@
+ //! The pad over hidapi and Windows.Gaming.Input, and the thread that writes to it: writes block
+ //! (a Bluetooth report can take milliseconds), so the game only hands over what the pad should
+ //! do.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::dualshock;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::retry::{RETRY_INTERVAL, RetryBudget};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::workers::{RUMBLE_WAIT, Workers};
+ #[cfg(windows)]
+ use crate::xbox::wgi;
+ use crate::xbox::{Motors, Target};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use crate::xbox::{bluetooth, is_xbox_one, magnitude, usb};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use hidapi::{BusType, HidApi, HidDevice, HidError};
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use std::fmt;
+ use std::sync::Arc;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use std::sync::atomic::AtomicBool;
+ use std::sync::atomic::{AtomicU8, Ordering};
+ use std::sync::mpsc::Sender;
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ use std::sync::mpsc::{self, RecvTimeoutError};
+ use std::time::Duration;
+ use std::time::Instant;
+ 
+ /// Why a pad could not take a report.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ #[derive(Debug)]
+ pub enum Error {
+     /// hidapi refused the report: a pad that went away, an endpoint another process holds.
+@@ -37,7 +37,7 @@ pub enum Error {
+     Wgi(windows::core::Error),
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl fmt::Display for Error {
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+         match self {
+@@ -48,13 +48,13 @@ impl fmt::Display for Error {
+     }
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl std::error::Error for Error {}
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub type Result<T> = std::result::Result<T, Error>;
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl From<HidError> for Error {
+     fn from(e: HidError) -> Self {
+         Error::Hid(e)
+@@ -92,7 +92,7 @@ pub fn output_supported(transport: Transport) -> bool {
+ }
+ 
+ /// An open pad the output drives itself: its HID endpoint, or Windows.Gaming.Input on Windows.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub struct Xbox {
+     backend: Backend,
+     transport: Transport,
+@@ -106,7 +106,7 @@ pub struct Xbox {
+ /// A clone takes the USB effect offsets instead, but Windows refuses a report ID the pad's
+ /// Bluetooth collection doesn't declare (`ERROR_INVALID_PARAMETER`), so which packet carries them
+ /// differs: most clones declare 0x11 like Sony's, some declare 0x05.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+ enum Report {
+     /// Sony's 0x11 report, effect at 6: [`dualshock::bluetooth`].
+@@ -119,14 +119,14 @@ enum Report {
+     Usb,
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ enum Backend {
+     Hid(HidDevice),
+     #[cfg(windows)]
+     Wgi(wgi::Pad),
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Xbox {
+     /// The pad `target` names, on the link it is on. Windows.Gaming.Input says which link the
+     /// pad is on: a wired pad goes through it (its HID endpoint takes no report), and a paired
+@@ -425,7 +425,7 @@ fn send_bluetooth<E: std::fmt::Display>(
+ }
+ 
+ /// Everywhere else the interrupt-out pipe is the path hidapi and SDL take, and it delivers.
+-#[cfg(not(any(windows, target_os = "ios")))]
++#[cfg(not(any(windows, any(target_os = "ios", target_vendor = "scei"))))]
+ fn write_bluetooth(device: &HidDevice, report: &[u8]) -> std::result::Result<(), HidError> {
+     device.write(report).map(|_| ())
+ }
+@@ -502,7 +502,7 @@ fn probe_write(
+ /// carries output. A DualShock 4 on Bluetooth also gets a line naming the pad, whether it lists a
+ /// serial, and which report it was given: that is the question a "no vibration over Bluetooth"
+ /// report turns on.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ fn log_open(info: &hidapi::DeviceInfo, frame: Frame, transport: Transport, report: Report) {
+     if std::env::var_os("HORIZON_CONTROLLER_LOG").is_none() {
+         return;
+@@ -563,7 +563,7 @@ pub type Rumble = Vec<(Motors, Duration)>;
+ 
+ // On iOS no thread reads the queue (the Link never opens); the variants stay so the
+ // Link's API is the same everywhere.
+-#[cfg_attr(target_os = "ios", allow(dead_code))]
++#[cfg_attr(any(target_os = "ios", target_vendor = "scei"), allow(dead_code))]
+ enum Message {
+     /// And when the game sent it.
+     Rumble(Rumble, Instant),
+@@ -573,7 +573,7 @@ enum Message {
+ }
+ 
+ /// Identical pads count as one, as their order can change.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ pub(crate) static WORKERS: Workers<Target> =
+     Workers::new(|a, b| a.matches(b.vendor, b.product) || b.matches(a.vendor, a.product));
+ 
+@@ -584,7 +584,7 @@ pub struct Link {
+     tx: Option<Sender<Message>>,
+     /// 0: no pad open, else 1 + the transport.
+     open: Arc<AtomicU8>,
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     stop: Arc<AtomicBool>,
+ }
+ 
+@@ -610,7 +610,7 @@ impl Link {
+ 
+     /// Start the thread and look for the pad `target` names. Where the output is turned off
+     /// ([`crate::output_allowed`]) no thread starts and the Link stays closed.
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     pub fn start(target: Target) -> Link {
+         if !crate::output_allowed() {
+             return Link::closed();
+@@ -623,7 +623,7 @@ impl Link {
+     /// Write to the pad `target` names from now on. The old thread may be in the middle of a slow
+     /// scan or write: the new one waits for it, not the caller, so the two never hold the same pad
+     /// at once.
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     pub fn retarget(&mut self, target: Target) {
+         if crate::output_allowed() {
+             // The old one is told to stop before the new one looks for whom to wait for.
+@@ -633,11 +633,11 @@ impl Link {
+     }
+ 
+     /// No output on iOS.
+-    #[cfg(target_os = "ios")]
++    #[cfg(any(target_os = "ios", target_vendor = "scei"))]
+     pub fn retarget(&mut self, _target: Target) {}
+ 
+     /// Run `writer` on a thread of its own, once no worker told to stop still has the pad.
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     fn spawn(
+         target: Target,
+         writer: impl FnOnce(Arc<AtomicU8>, Arc<AtomicBool>, mpsc::Receiver<Message>) + Send + 'static,
+@@ -664,7 +664,7 @@ impl Link {
+     }
+ 
+     /// No output on iOS: hidapi has no backend there. The Link never opens.
+-    #[cfg(target_os = "ios")]
++    #[cfg(any(target_os = "ios", target_vendor = "scei"))]
+     pub fn start(_target: Target) -> Link {
+         Link::closed()
+     }
+@@ -674,7 +674,7 @@ impl Link {
+         Link {
+             tx: None,
+             open: Arc::new(AtomicU8::new(0)),
+-            #[cfg(not(target_os = "ios"))]
++            #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+             stop: Arc::default(),
+         }
+     }
+@@ -712,7 +712,7 @@ impl Link {
+     }
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Drop for Link {
+     fn drop(&mut self) {
+         // The channel closes after this, which wakes the thread.
+@@ -722,10 +722,10 @@ impl Drop for Link {
+ 
+ /// Looks for the pad this many times, a second apart, after a scan finds nothing (its hidraw
+ /// node may appear after the controller does).
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ const SCAN_TRIES: u32 = 5;
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ struct Writer {
+     #[cfg(windows)]
+     grips_only: bool,
+@@ -753,19 +753,19 @@ struct Writer {
+ 
+ /// What the writer needs from an open pad. It is a trait so the state machine can be tested
+ /// without hardware.
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ trait Handle: Send {
+     fn write(&mut self, motors: Motors, light: Option<[u8; 3]>) -> std::result::Result<(), String>;
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Handle for Xbox {
+     fn write(&mut self, motors: Motors, light: Option<[u8; 3]>) -> std::result::Result<(), String> {
+         Xbox::write(self, motors, light).map_err(|e| e.to_string())
+     }
+ }
+ 
+-#[cfg(not(target_os = "ios"))]
++#[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+ impl Writer {
+     fn new(open: Arc<AtomicU8>, stop: Arc<AtomicBool>, target: Target) -> Self {
+         Writer {
+@@ -994,7 +994,7 @@ impl Writer {
+     }
+ }
+ 
+-#[cfg(all(test, not(target_os = "ios")))]
++#[cfg(all(test, not(any(target_os = "ios", target_vendor = "scei"))))]
+ mod tests {
+     use super::*;
+ 

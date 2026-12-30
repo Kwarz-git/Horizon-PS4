@@ -1,13 +1,15 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 73536115..6150834c 100644
+index 73536115..fbafb40b 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -143,6 +143,8 @@ pp-rs = { path = "third_party/pp-rs" }
+@@ -143,6 +143,10 @@ pp-rs = { path = "third_party/pp-rs" }
  # game died before main on CPUs without it (Core 2, #7264; THIRD_PARTY_NOTICES.md). Drop this and
  # the folder once a libmimalloc-sys release has microsoft/mimalloc#1291's fix.
  libmimalloc-sys = { path = "third_party/libmimalloc-sys" }
 +# A copy of the released crate with a PS4 platform (ps4/horizon/fetch.sh).
 +winit = { path = "third_party/winit" }
++# Likewise, with a PS4 controller backend.
++gilrs-core = { path = "third_party/gilrs-core" }
  
  # Line tables keep file:line in backtraces; full debug info made every
  # example and test binary hundreds of megabytes and slow to link.

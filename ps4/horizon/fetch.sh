@@ -20,5 +20,10 @@ mkdir -p "$work/third_party"
 cp -r "${winit[0]}" "$work/third_party/winit"
 mkdir "$work/third_party/winit/src/platform_impl/ps4"
 cp "$here/winit/ps4.rs" "$work/third_party/winit/src/platform_impl/ps4/mod.rs"
+# Likewise the controller library, with gilrs/ps4.rs.
+gilrs=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/gilrs-core-0.6.8)
+cp -r "${gilrs[0]}" "$work/third_party/gilrs-core"
+mkdir "$work/third_party/gilrs-core/src/platform/ps4"
+cp "$here/gilrs/ps4.rs" "$work/third_party/gilrs-core/src/platform/ps4/mod.rs"
 for patch in "$here"/patches/*.patch; do git -C "$work" apply "$patch"; done
 echo "Horizon $commit with $(ls "$here"/patches/*.patch | wc -l) patch(es) in $work"

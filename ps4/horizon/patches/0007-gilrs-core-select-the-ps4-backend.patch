@@ -1,0 +1,56 @@
+--- a/third_party/gilrs-core/Cargo.toml
++++ b/third_party/gilrs-core/Cargo.toml
+@@ -67,17 +67,17 @@
+ [dev-dependencies.env_logger]
+ version = "0.11.5"
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"))'.dependencies.inotify]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"), not(target_vendor = "scei")))'.dependencies.inotify]
+ version = "0.11.0"
+ default-features = false
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"))'.dependencies.libc]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"), not(target_vendor = "scei")))'.dependencies.libc]
+ version = "0.2"
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"))'.dependencies.libudev-sys]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"), not(target_vendor = "scei")))'.dependencies.libudev-sys]
+ version = "0.1.4"
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"))'.dependencies.nix]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"), not(target_vendor = "scei")))'.dependencies.nix]
+ version = "0.31.3"
+ features = [
+     "ioctl",
+@@ -85,7 +85,7 @@
+ ]
+ default-features = false
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"))'.dependencies.vec_map]
++[target.'cfg(all(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd"), not(target_vendor = "scei")))'.dependencies.vec_map]
+ version = "0.8"
+ 
+ [target.'cfg(target_arch = "wasm32")'.dependencies.js-sys]
+--- a/third_party/gilrs-core/src/platform/mod.rs
++++ b/third_party/gilrs-core/src/platform/mod.rs
+@@ -21,6 +21,10 @@
+ 
+ pub use self::platform::*;
+ 
++#[cfg(target_vendor = "scei")]
++#[path = "ps4/mod.rs"]
++mod platform;
++
+ #[cfg(target_os = "linux")]
+ #[path = "linux/mod.rs"]
+ mod platform;
+@@ -54,7 +58,8 @@
+     not(any(target_os = "linux")),
+     not(target_os = "macos"),
+     not(target_os = "windows"),
+-    not(target_arch = "wasm32")
++    not(target_arch = "wasm32"),
++    not(target_vendor = "scei")
+ ))]
+ #[path = "default/mod.rs"]
+ mod platform;
