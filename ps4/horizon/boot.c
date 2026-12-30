@@ -113,7 +113,22 @@ int __wrap_sysctl(const int *name, unsigned length, void *old, size_t *old_lengt
     return __real_sysctl(name, length, old, old_length, new_, new_length);
 }
 
+/* The game runs on a thread of its own: the main thread's stack is small. */
+int scePthreadAttrInit(void **attributes);
+int scePthreadAttrSetstacksize(void **attributes, size_t size);
+int scePthreadCreate(void **thread, void **attributes, void *(*start)(void *), void *argument, const char *name);
+int scePthreadJoin(void *thread, void **result);
+
 int __real_main(int argc, char **argv);
+static struct {
+    int argc, code;
+    char **argv;
+} game;
+static void *run_game(void *unused) {
+    (void)unused;
+    game.code = __real_main(game.argc, game.argv);
+    return NULL;
+}
 int __wrap_main(int argc, char **argv) {
     int report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
     if (report >= 0) dup2(report, 1), dup2(report, 2);
@@ -128,7 +143,16 @@ int __wrap_main(int argc, char **argv) {
     say("boot: main (argc %d, chdir %d)", argc, moved);
     notify("Horizon : demarrage");
     atexit(ended);
-    int code = __real_main(argc, argv);
+    game.argc = argc, game.argv = argv;
+    void *attributes, *thread;
+    scePthreadAttrInit(&attributes);
+    scePthreadAttrSetstacksize(&attributes, 16 * 1024 * 1024);
+    int started = scePthreadCreate(&thread, &attributes, run_game, NULL, "game");
+    if (started == 0)
+        scePthreadJoin(thread, NULL);
+    else
+        say("boot: no thread for the game: 0x%x", started);
+    int code = game.code;
     say("boot: main returned %d", code);
     return code;
 }

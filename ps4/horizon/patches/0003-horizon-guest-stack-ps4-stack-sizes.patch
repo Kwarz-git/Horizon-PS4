@@ -1,0 +1,46 @@
+diff --git a/crates/horizon-guest-stack/src/guest_stack_constants.rs b/crates/horizon-guest-stack/src/guest_stack_constants.rs
+index 9d9cd636..84abaac1 100644
+--- a/crates/horizon-guest-stack/src/guest_stack_constants.rs
++++ b/crates/horizon-guest-stack/src/guest_stack_constants.rs
+@@ -1,5 +1,12 @@
+ /// At the reporter's measured ceiling of about 1.8 KB per frame, 128 MiB
+ /// covers about 70k plain frames, including Java's deepest reported 59k case.
++#[cfg(not(target_vendor = "scei"))]
+ pub const GUEST_STACK_BYTES: usize = 128 * 1024 * 1024;
++/// The PS4 has no room for that in each thread that may run a guest.
++#[cfg(target_vendor = "scei")]
++pub const GUEST_STACK_BYTES: usize = 12 * 1024 * 1024;
+ /// Room for Rust host frames below the guest and synchronous host imports above it.
++#[cfg(not(target_vendor = "scei"))]
+ pub const HOST_HEADROOM: usize = 8 * 1024 * 1024;
++#[cfg(target_vendor = "scei")]
++pub const HOST_HEADROOM: usize = 4 * 1024 * 1024;
+diff --git a/crates/horizon-guest-stack/src/lib.rs b/crates/horizon-guest-stack/src/lib.rs
+index f1961146..697af132 100644
+--- a/crates/horizon-guest-stack/src/lib.rs
++++ b/crates/horizon-guest-stack/src/lib.rs
+@@ -270,13 +270,13 @@ pub fn prepare_main() {
+     }
+ }
+ 
+-#[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
++#[cfg(any(not(any(target_os = "linux", target_os = "freebsd")), target_vendor = "scei"))]
+ fn prepare() -> std::io::Result<()> {
+     // Executable link settings reserve the same stack on Windows and macOS.
+     inspect_here().map_err(std::io::Error::other)
+ }
+ 
+-#[cfg(any(target_os = "linux", target_os = "freebsd"))]
++#[cfg(all(any(target_os = "linux", target_os = "freebsd"), not(target_vendor = "scei")))]
+ fn prepare() -> std::io::Result<()> {
+     use std::os::unix::process::CommandExt;
+     let required = (GUEST_STACK_BYTES + HOST_HEADROOM) as libc::rlim_t;
+@@ -487,7 +487,7 @@ fn inspect(frame: usize) -> Measured {
+             }
+         }
+     }
+-    #[cfg(target_os = "freebsd")]
++    #[cfg(all(target_os = "freebsd", not(target_vendor = "scei")))]
+     {
+         let mut attr = std::mem::MaybeUninit::<libc::pthread_attr_t>::uninit();
+         // SAFETY: attr is writable; pthread_attr_init initializes it when it returns 0.
