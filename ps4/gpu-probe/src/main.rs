@@ -13,7 +13,9 @@ use screen::{HEIGHT, Screen, WIDTH};
 fn run() -> Result<(), String> {
     report::line("step screen");
     let mut screen = Screen::open()?;
-    screen.show(&vec![render::BACKGROUND; WIDTH * HEIGHT])?;
+    report::line("step background");
+    let background = vec![render::BACKGROUND; WIDTH * HEIGHT];
+    screen.show(&background)?;
     report::notify("Horizon GPU : ecran OK, lancement de Vulkan");
     std::thread::sleep(Duration::from_secs(3));
 
@@ -31,7 +33,7 @@ fn run() -> Result<(), String> {
 #[unsafe(no_mangle)]
 extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
     let _ = std::fs::remove_file(report::PATH);
-    report::line("Horizon PS4 gpu probe");
+    report::line("Horizon PS4 gpu probe 2");
     match run() {
         Ok(()) => {
             report::line("ok   triangle");

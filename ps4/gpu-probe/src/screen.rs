@@ -31,7 +31,13 @@ pub struct Screen {
     frames: i64,
 }
 
+/// Written before each call, so that after a crash the last line names it.
+fn trace(text: &str) {
+    crate::report::line(&format!("  screen: {text}"));
+}
+
 fn check(call: &str, result: i32) -> Result<i32, String> {
+    trace(&format!("{call} = {result:#x}"));
     if result < 0 { Err(format!("{call}: {result:#010x}")) } else { Ok(result) }
 }
 
@@ -41,17 +47,24 @@ impl Screen {
         const FRAME: usize = (WIDTH * HEIGHT * 4).next_multiple_of(ALIGNMENT);
         // SAFETY: the calls get valid pointers, and the mapping is checked before use.
         unsafe {
+            trace("sceVideoOutOpen");
             let handle = check("sceVideoOutOpen", sceVideoOutOpen(0xff, 0, 0, std::ptr::null()))?;
             let mut physical = 0;
+            trace("sceKernelGetDirectMemorySize");
             let end = sceKernelGetDirectMemorySize() as i64;
+            trace(&format!("allocate {} bytes below {end:#x}", 2 * FRAME));
             check("allocate", sceKernelAllocateDirectMemory(0, end, 2 * FRAME, ALIGNMENT, 3 /* write-combining */, &mut physical))?;
             let mut base = std::ptr::null_mut();
+            trace(&format!("map {physical:#x}"));
             check("map", sceKernelMapDirectMemory(&mut base, 2 * FRAME, 0x33 /* CPU and GPU */, 0, physical, ALIGNMENT))?;
             let buffers = [base, base.add(FRAME)];
             let mut attribute = [0u64; 16];
+            trace(&format!("attribute, buffers at {base:p}"));
             sceVideoOutSetBufferAttribute(attribute.as_mut_ptr(), 0x8000_0000 /* A8R8G8B8 sRGB */, 1 /* linear */, 0, WIDTH as u32, HEIGHT as u32, WIDTH as u32);
+            trace("sceVideoOutRegisterBuffers");
             check("register", sceVideoOutRegisterBuffers(handle, 0, buffers.as_ptr(), 2, attribute.as_ptr()))?;
-            sceVideoOutSetFlipRate(handle, 0);
+            trace("sceVideoOutSetFlipRate");
+            check("flip rate", sceVideoOutSetFlipRate(handle, 0))?;
             Ok(Self { handle, buffers, next: 0, frames: 0 })
         }
     }
@@ -61,10 +74,16 @@ impl Screen {
         assert_eq!(pixels.len(), WIDTH * HEIGHT);
         // SAFETY: each buffer is a mapping of at least one frame, not on screen while written.
         unsafe {
+            trace("first pixel");
+            self.buffers[self.next].cast::<u32>().write_volatile(pixels[0]);
+            trace("copy the frame");
             std::ptr::copy_nonoverlapping(pixels.as_ptr(), self.buffers[self.next].cast::<u32>(), pixels.len());
             self.frames += 1;
+            trace("sceVideoOutSubmitFlip");
             check("flip", sceVideoOutSubmitFlip(self.handle, self.next as i32, 1 /* on vsync */, self.frames))?;
+            trace("sceSystemServiceHideSplashScreen");
             sceSystemServiceHideSplashScreen();
+            trace("shown");
         }
         self.next ^= 1;
         Ok(())
