@@ -1,0 +1,15 @@
+diff --git a/crates/horizon-client-render/src/gfx/surface_setup.rs b/crates/horizon-client-render/src/gfx/surface_setup.rs
+index aa988400..c921e179 100644
+--- a/crates/horizon-client-render/src/gfx/surface_setup.rs
++++ b/crates/horizon-client-render/src/gfx/surface_setup.rs
+@@ -257,6 +257,10 @@ pub(super) async fn open_adapter(
+                 | wgpu::Features::FLOAT32_FILTERABLE
+                 | wgpu::Features::SHADER_FLOAT32_ATOMIC
+                 | wgpu::Features::PIPELINE_CACHE));
++    // PS4: draws whose count the GPU writes (GPU culling) are left out: hung GPUs were seen
++    // while the world was drawn, and this is the least proven path of the console's driver.
++    #[cfg(target_vendor = "scei")]
++    let features = features - wgpu::Features::MULTI_DRAW_INDIRECT_COUNT;
+     let driver = format!("{} {}", info.driver, info.driver_info);
+     startup_step(format_args!(
+         "requesting the device (driver {}) with features [{features}] and the adapter's \
