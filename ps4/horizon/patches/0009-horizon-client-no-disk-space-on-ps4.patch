@@ -1,0 +1,15 @@
+diff --git a/crates/horizon-client/src/save.rs b/crates/horizon-client/src/save.rs
+index 02cb1904..49ea94c7 100644
+--- a/crates/horizon-client/src/save.rs
++++ b/crates/horizon-client/src/save.rs
+@@ -404,6 +404,10 @@ pub fn saved_slot(equipment_slot: usize) -> Option<u8> {
+ /// `LevelStorageAccess.estimateDiskSpace`: the usable bytes of the disk holding `dir`
+ /// (`FileStore.getUsableSpace`), `u64::MAX` when it cannot be asked.
+ pub fn estimate_disk_space(dir: &Path) -> u64 {
++    // PS4: OpenOrbis' statvfs does not read the console's layout, so it cannot be asked.
++    if cfg!(target_vendor = "scei") {
++        return u64::MAX;
++    }
+     fs4::available_space(dir).unwrap_or(u64::MAX)
+ }
+ /// `LevelStorageAccess.checkForLowDiskSpace`.

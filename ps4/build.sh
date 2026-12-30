@@ -41,6 +41,9 @@ sed -e 's/\*(\.data);$/*(.data .data.*);/' -e 's/\*(\.data)$/*(.data .data.*)/' 
 grep -qF '*(.data .data.*)' "$stubs/link.x" || { echo "unexpected $OPENORBIS/link.x" >&2; exit 1; }
 
 flags=(-L "native=$stubs" --cfg 'libc_unstable_freebsd_version="11"' -C force-unwind-tables=yes)
+# The console's kqueue predates what `mio` asks of FreeBSD (its waker fails with EINVAL):
+# use mio's poll(2) selector and pipe waker instead.
+flags+=(--cfg mio_unsupported_force_poll_poll)
 # Order matters: the shim and libkernel go before the libraries `std` names, so that the
 # kernel's functions (FreeBSD numbering) win over OpenOrbis' musl ones (Linux numbering).
 for arg in "$stubs/freebsd_shim.o" "$stubs/heap.o" "-L$OPENORBIS/lib" -lkernel; do
