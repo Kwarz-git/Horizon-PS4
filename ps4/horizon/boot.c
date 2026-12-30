@@ -1,6 +1,7 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
- * Linked with --wrap of main, sysctl, getcwd, chdir, write and writev (horizon-game's build script). */
+ * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
+ * realpath, readlink and futimens (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -140,6 +141,60 @@ char *__wrap_getcwd(char *buffer, size_t size) {
     }
     for (size_t i = 0; i <= length; i++) buffer[i] = directory[i];
     return buffer;
+}
+
+/* The SDK's `realpath`, `readlink` and `futimens` make Linux system calls, which the console
+ * answers with ENOSYS: the game canonicalizes a folder before it reads or writes files in it.
+ * The console's folders hold no links, so the path only needs to be made absolute and tidy. */
+int stat(const char *path, void *out);
+void *malloc(size_t size);
+char *__wrap_realpath(const char *path, char *resolved) {
+    char full[2048], tidy[1024];
+    size_t at = 0, length = 0;
+    if (path[0] != '/') {
+        while (directory[at]) full[at] = directory[at], at++;
+        full[at++] = '/';
+    }
+    for (size_t i = 0; path[i]; i++) {
+        if (at >= sizeof full - 1) goto too_long;
+        full[at++] = path[i];
+    }
+    full[at] = 0;
+    for (size_t i = 0; full[i];) {
+        while (full[i] == '/') i++;
+        size_t end = i;
+        while (full[end] && full[end] != '/') end++;
+        size_t part = end - i;
+        if (part == 2 && full[i] == '.' && full[i + 1] == '.') {
+            while (length && tidy[--length] != '/') {}
+        } else if (part && !(part == 1 && full[i] == '.')) {
+            if (length + part + 2 > sizeof tidy) goto too_long;
+            tidy[length++] = '/';
+            for (size_t j = i; j < end; j++) tidy[length++] = full[j];
+        }
+        i = end;
+    }
+    if (!length) tidy[length++] = '/';
+    tidy[length] = 0;
+    _Alignas(8) char information[256];
+    if (stat(tidy, information) != 0) return NULL;
+    if (!resolved) resolved = malloc(length + 1);
+    if (resolved)
+        for (size_t i = 0; i <= length; i++) resolved[i] = tidy[i];
+    return resolved;
+too_long:
+    *__error() = 63 /* ENAMETOOLONG */;
+    return NULL;
+}
+long __wrap_readlink(const char *path, char *out, size_t size) {
+    (void)out, (void)size;
+    _Alignas(8) char information[256];
+    if (stat(path, information) == 0) *__error() = 22 /* EINVAL: not a link */;
+    return -1;
+}
+int __wrap_futimens(int fd, const void *times) {
+    (void)fd, (void)times; /* The file keeps the time it was written. */
+    return 0;
 }
 
 int __real_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length);

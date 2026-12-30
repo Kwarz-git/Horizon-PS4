@@ -165,9 +165,9 @@ impl Gilrs {
         for (bit, button) in BUTTONS {
             if changed & bit != 0 {
                 let event = if buttons & bit != 0 {
-                    EventType::ButtonPressed(button)
+                    EventType::ButtonPressed(crate::EvCode(button))
                 } else {
-                    EventType::ButtonReleased(button)
+                    EventType::ButtonReleased(crate::EvCode(button))
                 };
                 self.events.push_back(Event::new(0, event));
             }
@@ -176,7 +176,7 @@ impl Gilrs {
             let value = b[4 + i];
             if value != self.sticks[i] {
                 self.sticks[i] = value;
-                let event = EventType::AxisValueChanged(i32::from(value), axis);
+                let event = EventType::AxisValueChanged(i32::from(value), crate::EvCode(axis));
                 self.events.push_back(Event::new(0, event));
             }
         }
