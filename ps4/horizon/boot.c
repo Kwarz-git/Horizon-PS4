@@ -2,7 +2,7 @@
  * calls the console refuses that the game cannot start without are answered here.
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
  * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo, freeaddrinfo,
- * socket and accept4
+ * socket, accept4 and connect
  * (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
@@ -331,6 +331,19 @@ int __wrap_accept4(int socket, void *address, uint32_t *length, int flags) {
     return fd;
 }
 
+/* Says where each connection goes and how it starts, while networking is being worked on. */
+int __real_connect(int socket, const void *address, uint32_t length);
+int __wrap_connect(int socket, const void *address, uint32_t length) {
+    int result = __real_connect(socket, address, length);
+    int error = result == 0 ? 0 : *__error();
+    const struct address_v4 *to = address;
+    if (to->family == 2 /* AF_INET */ && to->address[0] != 127)
+        say("boot: connect to %u.%u.%u.%u:%u: %d", to->address[0], to->address[1], to->address[2],
+            to->address[3], (unsigned)(to->port[0] << 8 | to->port[1]), error);
+    *__error() = error;
+    return result;
+}
+
 int __real_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length);
 int __wrap_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length) {
     /* kern.proc.pathname of this process, which `std::env::current_exe` reads. */
@@ -516,6 +529,7 @@ int __wrap_main(int argc, char **argv) {
     say("boot: main (argc %d)", argc);
     notify("Horizon 2 : preparation faite");
     atexit(ended);
+    say("boot: network library 0x%x", sceNetInit());
     check_timeouts();
     void *beating;
     scePthreadCreate(&beating, NULL, heartbeat, NULL, "heartbeat");
