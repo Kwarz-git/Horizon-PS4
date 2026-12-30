@@ -1,0 +1,47 @@
+--- a/library/std/src/sys/sync/futex/unix.rs
++++ b/library/std/src/sys/sync/futex/unix.rs
+@@ -35,6 +35,28 @@
+             return true;
+         }
+ 
++        // The PS4's kernel is FreeBSD 9: it reads the timeout as a plain relative `timespec`
++        // and knows nothing of `_umtx_time`, so an absolute one waits as long as the console
++        // has been on. A relative `_umtx_time` reads the same way on old and new kernels.
++        #[cfg(target_vendor = "scei")]
++        let remaining = match timespec {
++            Some(deadline) => {
++                let now = Timespec::now(libc::CLOCK_MONOTONIC);
++                let Some(end) = Timespec::zero()
++                    .checked_add_duration(&Duration::new(deadline.tv_sec as u64, deadline.tv_nsec as u32))
++                else {
++                    return true;
++                };
++                match end.sub_timespec(&now) {
++                    Ok(left) if !left.is_zero() => Timespec::zero()
++                        .checked_add_duration(&left)
++                        .and_then(|t| t.to_timespec()),
++                    _ => return false,
++                }
++            }
++            None => None,
++        };
++
+         let r = unsafe {
+             cfg_select! {
+                 target_os = "freebsd" => {
+@@ -42,9 +64,13 @@
+                     // _umtx_op(UMTX_OP_WAIT_UINT_PRIVATE), which is nearly
+                     // identical. It supports absolute timeouts through a flag
+                     // in the _umtx_time struct.
+-                    let umtx_timeout = timespec.map(|t| libc::_umtx_time {
++                    #[cfg(not(target_vendor = "scei"))]
++                    let (timeout, flags) = (timespec, libc::UMTX_ABSTIME);
++                    #[cfg(target_vendor = "scei")]
++                    let (timeout, flags) = (remaining, 0);
++                    let umtx_timeout = timeout.map(|t| libc::_umtx_time {
+                         _timeout: t,
+-                        _flags: libc::UMTX_ABSTIME,
++                        _flags: flags,
+                         _clockid: libc::CLOCK_MONOTONIC as u32,
+                     });
+                     let umtx_timeout_ptr = umtx_timeout.as_ref().map_or(null(), |t| t as *const _);

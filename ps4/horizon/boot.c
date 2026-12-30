@@ -331,6 +331,35 @@ int __wrap_pthread_create(void **thread, void *const *attributes, void *(*start)
     return result;
 }
 
+/* How this kernel reads the timeout Rust's standard library gives `_umtx_op` (see the std patch):
+ * one second from now written as the instant "1 s after boot". FreeBSD 10 returns at once; the
+ * PS4's older kernel takes it for a duration and returns a second later. */
+int _umtx_op(void *object, int operation, unsigned long value, void *first, void *second);
+static void check_timeouts(void) {
+    static uint32_t word;
+    struct {
+        int64_t seconds, nanoseconds;
+        uint32_t flags, clock;
+    } timeout = {1, 0, 1 /* absolute */, 4 /* monotonic */};
+    uint64_t start = sceKernelGetProcessTime();
+    _umtx_op(&word, 15 /* wait while a private uint holds */, 0, (void *)sizeof timeout, &timeout);
+    say("boot: an absolute timeout 1 s after boot waited %zu ms",
+        (size_t)((sceKernelGetProcessTime() - start) / 1000));
+}
+
+/* Says for the first minutes that the program still runs: a report whose frames stop while this
+ * goes on is a thread that waits, not a console that froze. */
+static void *heartbeat(void *unused) {
+    (void)unused;
+    for (int i = 1; i <= 40; i++) {
+        sleep(15);
+        size_t flexible = 0;
+        sceKernelAvailableFlexibleMemorySize(&flexible);
+        say("boot: %d s, %zu KiB of flexible memory free", i * 15, flexible / 1024);
+    }
+    return NULL;
+}
+
 int __real_main(int argc, char **argv);
 static struct {
     int argc, code;
@@ -363,6 +392,9 @@ int __wrap_main(int argc, char **argv) {
     say("boot: main (argc %d)", argc);
     notify("Horizon 2 : preparation faite");
     atexit(ended);
+    check_timeouts();
+    void *beating;
+    scePthreadCreate(&beating, NULL, heartbeat, NULL, "heartbeat");
     game.argc = argc, game.argv = argv;
     void *attributes, *thread;
     scePthreadAttrInit(&attributes);
