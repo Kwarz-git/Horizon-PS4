@@ -1,5 +1,5 @@
 diff --git a/crates/horizon-game/build.rs b/crates/horizon-game/build.rs
-index a809ee5f..09569ca6 100644
+index a809ee5f..b41e3460 100644
 --- a/crates/horizon-game/build.rs
 +++ b/crates/horizon-game/build.rs
 @@ -3,6 +3,48 @@
@@ -37,7 +37,7 @@ index a809ee5f..09569ca6 100644
 +    println!("cargo:rustc-link-arg=--wrap=write");
 +    println!("cargo:rustc-link-arg=--wrap=writev");
 +    println!("cargo:rustc-link-arg=--wrap=pthread_create");
-+    for name in ["realpath", "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo", "socket", "accept4", "connect"] {
++    for name in ["realpath", "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo", "socket", "accept4", "connect", "ioctl"] {
 +        println!("cargo:rustc-link-arg=--wrap={name}");
 +    }
 +    // Optional functions the console does not have: left in the import table, they stop the

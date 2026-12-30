@@ -2,7 +2,8 @@
  * calls the console refuses that the game cannot start without are answered here.
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
  * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo, freeaddrinfo,
- * socket, accept4 and connect
+ * socket, accept4, connect
+ * and ioctl
  * (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
@@ -311,9 +312,22 @@ int __real_socket(int domain, int type, int protocol);
 int accept(int socket, void *address, uint32_t *length);
 int fcntl(int fd, int command, ...);
 #define SOCK_FLAGS 0x30000000 /* CLOEXEC and NONBLOCK */
+int setsockopt(int socket, int level, int name, const void *value, uint32_t length);
 static void set_nonblocking(int fd, int nonblocking) {
+    int value = nonblocking != 0;
+    /* The console's own way for sockets (SOL_SOCKET, SO_NBIO). */
+    if (setsockopt(fd, 0xffff, 0x1200, &value, sizeof value) == 0) return;
+    int error = *__error();
     int flags = fcntl(fd, 3 /* F_GETFL */);
-    if (flags >= 0) fcntl(fd, 4 /* F_SETFL */, nonblocking ? flags | 4 : flags & ~4);
+    if (flags >= 0 && fcntl(fd, 4 /* F_SETFL */, value ? flags | 4 : flags & ~4) == 0) return;
+    say("boot: cannot set socket %d blocking or not: errors %d, %d", fd, error, *__error());
+}
+/* `std` switches blocking with `ioctl(FIONBIO)`, which the console seems to refuse. */
+int __real_ioctl(int fd, unsigned long request, void *argument);
+int __wrap_ioctl(int fd, unsigned long request, void *argument) {
+    if (request != 0x8004667eul /* FIONBIO */) return __real_ioctl(fd, request, argument);
+    set_nonblocking(fd, *(const int *)argument);
+    return 0;
 }
 int __wrap_socket(int domain, int type, int protocol) {
     int fd = __real_socket(domain, type & ~SOCK_FLAGS, protocol);
