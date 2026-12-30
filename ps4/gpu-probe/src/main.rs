@@ -2,6 +2,7 @@
 //! triangle with Vulkan, shows it. Progress goes to notifications and `/data/horizon_gpu_probe.txt`.
 #![no_main]
 
+mod crash;
 mod render;
 mod report;
 mod screen;
@@ -11,6 +12,8 @@ use std::time::Duration;
 use screen::{HEIGHT, Screen, WIDTH};
 
 fn run() -> Result<(), String> {
+    // SAFETY: the address of a function, only logged: it places the program in memory.
+    report::line(&format!("main at {:p}", main as *const ()));
     report::line("step screen");
     let mut screen = Screen::open()?;
     report::line("step background");
@@ -33,7 +36,8 @@ fn run() -> Result<(), String> {
 #[unsafe(no_mangle)]
 extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
     let _ = std::fs::remove_file(report::PATH);
-    report::line("Horizon PS4 gpu probe 2");
+    report::line("Horizon PS4 gpu probe 3");
+    crash::install();
     match run() {
         Ok(()) => {
             report::line("ok   triangle");
