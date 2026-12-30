@@ -85,18 +85,49 @@ fn time() -> Result<String, String> {
         .ok_or(format!("slept {slept} ms"))
 }
 
+/// Every operation on its own line: a console may refuse some and not others.
 fn files() -> Result<String, String> {
     let dir = "/data/horizon_probe_dir";
-    let io = |e: std::io::Error| e.to_string();
-    fs::create_dir_all(dir).map_err(io)?;
-    fs::write(format!("{dir}/a"), b"horizon").map_err(io)?;
-    fs::rename(format!("{dir}/a"), format!("{dir}/b")).map_err(io)?;
-    let length = fs::metadata(format!("{dir}/b")).map_err(io)?.len();
-    let entries = fs::read_dir(dir).map_err(io)?.count();
-    fs::remove_dir_all(dir).map_err(io)?;
-    (length == 7 && entries == 1)
-        .then(|| "create, rename, stat, list, remove".to_owned())
-        .ok_or(format!("length {length}, entries {entries}"))
+    let (a, b) = (format!("{dir}/a"), format!("{dir}/b"));
+    // What an earlier run may have left.
+    let _ = fs::remove_file(&a);
+    let _ = fs::remove_file(&b);
+    let _ = fs::remove_dir(dir);
+
+    let mut failed = Vec::new();
+    let mut step = |name: &str, result: std::io::Result<String>| match result {
+        Ok(detail) => report(&format!("     files/{name}: ok {detail}")),
+        Err(error) => {
+            report(&format!("     files/{name}: {error}"));
+            failed.push(format!("{name} ({error})"));
+        }
+    };
+    let done = |()| String::new();
+    step("mkdir", fs::create_dir(dir).map(done));
+    step("write", fs::write(&a, b"horizon").map(done));
+    step("stat", fs::metadata(&a).map(|m| format!("length {}", m.len())));
+    step("read", fs::read(&a).map(|bytes| format!("{} bytes", bytes.len())));
+    step("rename", fs::rename(&a, &b).map(done));
+    step("list", fs::read_dir(dir).and_then(|entries| {
+        entries
+            .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<_>>>()
+            .map(|names| format!("{names:?}"))
+    }));
+    // Whichever name the file has now.
+    let left = if fs::metadata(&b).is_ok() { &b } else { &a };
+    step("remove_file", fs::remove_file(left).map(done));
+    step("remove_dir", fs::remove_dir(dir).map(done));
+    step("remove_dir_all", fs::create_dir(dir)
+        .and_then(|()| fs::write(&a, b"x"))
+        .and_then(|()| fs::remove_dir_all(dir))
+        .map(done));
+
+    if failed.is_empty() {
+        Ok("every operation".to_owned())
+    } else {
+        Err(failed.join(", "))
+    }
 }
 
 fn hashing() -> Result<String, String> {

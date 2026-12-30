@@ -7,14 +7,14 @@
 int open(const char *path, int flags, ...);
 int close(int fd);
 int getdents(int fd, char *buffer, int size);
+long read(int fd, void *buffer, size_t size);
+int sysctl(const int *name, unsigned int length, void *old, size_t *old_length, const void *new_, size_t new_length);
 int stat(const char *path, void *out);
 int lstat(const char *path, void *out);
 int fstat(int fd, void *out);
 void pthread_set_name_np(void *thread, const char *name);
 int *__error(void);
 void abort(void);
-/* libSceRandom */
-int sceRandomGetRandomNumber(void *out, size_t size);
 /* libc */
 void *malloc(size_t size);
 void free(void *pointer);
@@ -85,15 +85,35 @@ int closedir(DIR *dir) {
     return result;
 }
 
-/* The system's generator, 64 bytes a call at most. There is no safe way to carry on without it. */
-void arc4random_buf(void *out, size_t length) {
-    unsigned char *bytes = out;
+/* The kernel's generator (kern.arandom), else /dev/urandom. libSceRandom is not used: calling it
+ * without loading its module first kills the application. */
+static int random_from_sysctl(unsigned char *bytes, size_t length) {
+    const int name[2] = {1 /* CTL_KERN */, 37 /* KERN_ARND */};
     while (length > 0) {
-        size_t wanted = length < 64 ? length : 64;
-        if (sceRandomGetRandomNumber(bytes, wanted) != 0) abort();
-        bytes += wanted;
-        length -= wanted;
+        size_t got = length < 256 ? length : 256;
+        if (sysctl(name, 2, bytes, &got, NULL, 0) != 0 || got == 0) return -1;
+        bytes += got;
+        length -= got;
     }
+    return 0;
+}
+
+static int random_from_device(unsigned char *bytes, size_t length) {
+    int fd = open("/dev/urandom", 0 /* O_RDONLY */);
+    if (fd < 0) return -1;
+    while (length > 0) {
+        long got = read(fd, bytes, length);
+        if (got <= 0) break;
+        bytes += got;
+        length -= (size_t)got;
+    }
+    close(fd);
+    return length == 0 ? 0 : -1;
+}
+
+/* There is no safe way to carry on without randomness. */
+void arc4random_buf(void *out, size_t length) {
+    if (random_from_sysctl(out, length) != 0 && random_from_device(out, length) != 0) abort();
 }
 
 int pthread_setname_np(void *thread, const char *name) {

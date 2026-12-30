@@ -38,7 +38,7 @@ for arg in "$stubs/freebsd_shim.o" "$stubs/heap.o" "-L$OPENORBIS/lib" -lkernel; 
     flags+=("-Zpre-link-arg=$arg")
 done
 for arg in --no-gc-sections --script "$OPENORBIS/link.x" -pie "-L$OPENORBIS/lib" \
-    "$OPENORBIS/lib/crt1.o" -lc -lkernel -lunwind -lSceNet -lSceRandom "-Map=$stubs/link.map"; do
+    "$OPENORBIS/lib/crt1.o" -lc -lkernel -lunwind -lSceNet "-Map=$stubs/link.map"; do
     flags+=(-C "link-arg=$arg")
 done
 # Separated by 0x1f so that paths with spaces survive.

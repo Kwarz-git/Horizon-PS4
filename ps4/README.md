@@ -25,7 +25,13 @@ distribution, put a copy of it in `LD_LIBRARY_PATH`.
 
 Each check writes `run`, then `ok` or `FAIL`. A `run` with nothing after it is where it crashed.
 
-## Results so far (shadPS4 0.22.0, not a console)
+## Results on a console (PS4 Slim, first run)
+
+errors, memory, threads and time pass. `files` failed with error 1 (operation not permitted; which
+operation is not known yet) and `hashing` crashed: `sceRandomGetRandomNumber` kills an application
+that has not loaded libSceRandom. Randomness now comes from the kernel; not yet run again.
+
+## Results in the emulator (shadPS4 0.22.0)
 
 | Check | Result |
 |---|---|
@@ -33,7 +39,7 @@ Each check writes `run`, then `ok` or `FAIL`. A `run` with nothing after it is w
 
 shadPS4 refuses to bind ports 40000 and above (and several ranges below), with error 13.
 
-Limits of the emulator run: `sceRandomGetRandomNumber`, `poll`, `getsockname` and
+Limits of the emulator run: `poll`, `getsockname` and
 `cpuset_getaffinity` are stubs there, so nothing is proven about them.
 
 ## What is in here
