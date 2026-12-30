@@ -10,12 +10,14 @@ export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 export OO_PS4_TOOLCHAIN="$OPENORBIS"  # create-fself reads this name
 
 "$here/build.sh" "$crate"
-name="$(sed -n 's/^name = "\(.*\)"/\1/p' "$here/$crate/Cargo.toml" | head -1)"
+# BIN and ICON: for a workspace, whose Cargo.toml names no program.
+name="${BIN:-$(sed -n 's/^name = "\(.*\)"/\1/p' "$here/$crate/Cargo.toml" | head -1)}"
 out="$here/$crate/out"
 elf="$out/$name.elf"
 rm -rf "$out"; mkdir -p "$out/sce_sys/about" "$out/sce_module"
 # The executable cargo just linked.
 cp "$here/$crate/target/x86_64-scei-freebsd/release/$name" "$elf"
+llvm-strip-18 --strip-debug "$elf"
 # The SDK's default program authority ID. ps4-kit's own ID and authentication info made
 # sceVideoOutOpen crash on a PS4 Slim (CE-34878-0), so they are not used.
 "$OPENORBIS/bin/linux/create-fself" -in="$elf" -out="$out/$name.oelf" \
@@ -28,7 +30,7 @@ cp "$here/$crate/target/x86_64-scei-freebsd/release/$name" "$elf"
 sample="$OPENORBIS/samples/hello_world"
 cp "$sample"/sce_module/*.prx "$out/sce_module/"
 cp "$sample/sce_sys/about/right.sprx" "$out/sce_sys/about/"
-cp "$here/$crate/sce_sys/icon0.png" "$out/sce_sys/"
+cp "${ICON:-$here/$crate/sce_sys/icon0.png}" "$out/sce_sys/icon0.png"
 
 content_id="IV0000-${title_id}_00-HORIZONPS4000000"
 tool="$OPENORBIS/bin/linux/PkgTool.Core"

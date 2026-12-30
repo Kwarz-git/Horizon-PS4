@@ -1,0 +1,134 @@
+/* What surrounds the game on the console: its output and its crashes go to a file, and the
+ * calls the console refuses that the game cannot start without are answered here.
+ * Linked with --wrap=main and --wrap=sysctl (horizon-game's build script). */
+#include <stddef.h>
+#include <stdint.h>
+
+#define REPORT "/data/horizon_client.txt"
+#define HOME "/data/horizon"
+
+/* libkernel and libc */
+int open(const char *path, int flags, ...);
+int dup2(int from, int to);
+long write(int fd, const void *buffer, size_t size);
+int fsync(int fd);
+int mkdir(const char *path, unsigned mode);
+int chdir(const char *path);
+int setenv(const char *name, const char *value, int overwrite);
+int atexit(void (*handler)(void));
+int snprintf(char *buffer, size_t size, const char *format, ...);
+unsigned int sleep(unsigned int seconds);
+int sceKernelSendNotificationRequest(int device, const void *request, size_t size, int blocking);
+int sceKernelGetModuleList(int *handles, size_t count, size_t *available);
+
+struct action {
+    void (*handler)(int, const uint8_t *, const uint8_t *);
+    int flags;
+    unsigned mask[4];
+};
+int sigaction(int signal, const struct action *action, struct action *old);
+
+/* As the PS4's kernel lays it out. */
+struct module {
+    uint64_t size;
+    char name[256];
+    struct {
+        uint64_t address;
+        uint32_t size;
+        int protection;
+    } segments[4];
+    uint32_t segment_count;
+    uint8_t fingerprint[20];
+};
+int sceKernelGetModuleInfo(int handle, struct module *info);
+
+#define say(...)                                                    \
+    do {                                                            \
+        char line[320];                                             \
+        int length = snprintf(line, sizeof line - 1, __VA_ARGS__);  \
+        if (length > (int)sizeof line - 2) length = sizeof line - 2; \
+        line[length++] = '\n';                                      \
+        write(2, line, length);                                     \
+        fsync(2);                                                   \
+    } while (0)
+
+static void notify(const char *text) {
+    /* OrbisNotificationRequest: eleven integers, a flag, then the message at byte 45. */
+    static uint8_t request[0xC30];
+    for (int i = 0; i < 4; i++) request[16 + i] = 0xff; /* targetId: whoever is there */
+    for (int i = 0; i < 1000 && text[i]; i++) request[45 + i] = text[i];
+    sceKernelSendNotificationRequest(0, request, sizeof request, 0);
+}
+
+/* Logs `address` as `module+offset`; 0 if it is in no module's code. */
+static int locate(const char *label, uint64_t address) {
+    static int handles[128];
+    static struct module module;
+    size_t count = 0;
+    if (sceKernelGetModuleList(handles, 128, &count) != 0) return 0;
+    for (size_t h = 0; h < count; h++) {
+        module.size = sizeof module;
+        if (sceKernelGetModuleInfo(handles[h], &module) != 0) continue;
+        for (uint32_t s = 0; s < module.segment_count; s++) {
+            uint64_t offset = address - module.segments[s].address;
+            if ((module.segments[s].protection & 4) && offset < module.segments[s].size) {
+                say("  %s %.64s+0x%lx", label, module.name, offset);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* The kernel passes its siginfo_t (address at byte 24) and ucontext_t (registers from 0x40). */
+static void crashed(int signal, const uint8_t *information, const uint8_t *context) {
+    const uint64_t *registers = (const uint64_t *)(context + 0x40);
+    uint64_t rip = registers[20], rsp = registers[23];
+    say("CRASH signal %d, address 0x%lx, rip 0x%lx, rsp 0x%lx", signal,
+        *(const uint64_t *)(information + 24), rip, rsp);
+    locate("at", rip);
+    for (int i = 0, found = 0; i < 512 && found < 24; i++)
+        found += locate("stack", ((const volatile uint64_t *)rsp)[i]);
+    say("CRASH end");
+    notify("Horizon : plantage, details dans " REPORT);
+    for (;;) sleep(1);
+}
+
+static void ended(void) {
+    say("boot: the program ends");
+    notify("Horizon : le programme s'est arrete, voir " REPORT);
+    sleep(5);
+}
+
+int __real_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length);
+int __wrap_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length) {
+    /* kern.proc.pathname of this process, which `std::env::current_exe` reads. */
+    static const char path[] = "/app0/eboot.bin";
+    if (length == 4 && name[0] == 1 && name[1] == 14 && name[2] == 12 && name[3] == -1 && old_length) {
+        if (old)
+            for (size_t i = 0; i < sizeof path && i < *old_length; i++) ((char *)old)[i] = path[i];
+        *old_length = sizeof path;
+        return 0;
+    }
+    return __real_sysctl(name, length, old, old_length, new_, new_length);
+}
+
+int __real_main(int argc, char **argv);
+int __wrap_main(int argc, char **argv) {
+    int report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
+    if (report >= 0) dup2(report, 1), dup2(report, 2);
+    struct action action = {crashed, 0x40 /* SA_SIGINFO */, {0}};
+    /* SIGILL, SIGABRT, SIGFPE, SIGBUS, SIGSEGV, SIGSYS. */
+    static const int signals[] = {4, 6, 8, 10, 11, 12};
+    for (int i = 0; i < 6; i++) sigaction(signals[i], &action, NULL);
+    mkdir(HOME, 0777);
+    int moved = chdir(HOME);
+    setenv("HOME", HOME, 1);
+    setenv("RUST_BACKTRACE", "1", 1);
+    say("boot: main (argc %d, chdir %d)", argc, moved);
+    notify("Horizon : demarrage");
+    atexit(ended);
+    int code = __real_main(argc, argv);
+    say("boot: main returned %d", code);
+    return code;
+}

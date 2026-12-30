@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-game/build.rs b/crates/horizon-game/build.rs
-index a809ee5f..c8d1fabe 100644
+index a809ee5f..00611735 100644
 --- a/crates/horizon-game/build.rs
 +++ b/crates/horizon-game/build.rs
-@@ -3,6 +3,12 @@
+@@ -3,6 +3,40 @@
  #[path = "../../packaging/windows/exe.rs"]
  mod windows_exe;
  
@@ -13,5 +13,33 @@ index a809ee5f..c8d1fabe 100644
 +    // The PS4: the Vulkan driver and its screen are part of the program.
 +    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("scei") {
 +        build_presenter(&link_radv());
++        build_boot();
++    }
++}
++
++/// Compiles and links `ps4/horizon/boot.c`, around `main`.
++fn build_boot() {
++    let source = "../../../boot.c";
++    println!("cargo:rerun-if-changed={source}");
++    let object = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("boot.o");
++    let status = std::process::Command::new("clang-18")
++        .args(["--target=x86_64-pc-freebsd12-elf", "-O1", "-march=btver2", "-ffreestanding"])
++        .args(["-fPIC", "-funwind-tables", "-Wall", "-Werror", "-c", source, "-o"])
++        .arg(&object)
++        .status()
++        .expect("clang-18");
++    assert!(status.success(), "boot.c does not compile");
++    println!("cargo:rustc-link-arg={}", object.display());
++    println!("cargo:rustc-link-arg=--wrap=main");
++    println!("cargo:rustc-link-arg=--wrap=sysctl");
++    // Optional functions the console does not have: left in the import table, they stop the
++    // packaging; at address 0 the program sees them as absent.
++    for symbol in [
++        "__unw_add_dynamic_eh_frame_section",
++        "__unw_remove_dynamic_eh_frame_section",
++        "posix_spawn_file_actions_addchdir",
++        "posix_spawn_file_actions_addchdir_np",
++    ] {
++        println!("cargo:rustc-link-arg=--defsym={symbol}=0");
 +    }
  }
