@@ -424,14 +424,18 @@ long __wrap_recv(int socket, void *data, unsigned long length, int flags) {
     return result;
 }
 
-/* `std` duplicates a socket or a file with `F_DUPFD_CLOEXEC`, which the console's kernel does
- * not know (error 22). The plain duplication does: close-on-exec means nothing here. */
+/* The console's `fcntl` refuses both duplications (`F_DUPFD_CLOEXEC`, which `std` uses on every
+ * socket it clones, and `F_DUPFD`) and `F_SETFD` with error 22. `dup` duplicates; close-on-exec
+ * means nothing here, no program is ever started. */
 int __real_fcntl(int fd, int command, ...);
+int dup(int fd);
 int __wrap_fcntl(int fd, int command, long argument) {
+    if (command == 2 /* F_SETFD */) return 0;
     int result = __real_fcntl(fd, command, argument);
-    if (result < 0 && command == 17 /* F_DUPFD_CLOEXEC */ && *__error() == 22)
-        result = __real_fcntl(fd, 0 /* F_DUPFD */, argument);
-    if (result < 0) refused("fcntl", fd, command);
+    if (result < 0 && (command == 17 /* F_DUPFD_CLOEXEC */ || command == 0 /* F_DUPFD */)) {
+        result = dup(fd);
+        if (result < 0) refused("dup", fd, command);
+    }
     return result;
 }
 
