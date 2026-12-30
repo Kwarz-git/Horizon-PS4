@@ -1,7 +1,8 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
  * Linked with --wrap of main, sysctl, getcwd, chdir, write, writev, pthread_create,
- * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo and freeaddrinfo
+ * realpath, readlink, futimens, utimensat, getrandom, getaddrinfo, freeaddrinfo,
+ * socket and accept4
  * (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
@@ -301,6 +302,33 @@ void __wrap_freeaddrinfo(struct address_info *found) {
         free(found);
         found = next;
     }
+}
+
+/* The console's kernel predates SOCK_CLOEXEC, SOCK_NONBLOCK and `accept4` (FreeBSD 10). `std`
+ * is patched for it; the other libraries that open sockets are answered here. Close-on-exec is
+ * dropped: no program is ever started, and the console refuses F_SETFD. */
+int __real_socket(int domain, int type, int protocol);
+int accept(int socket, void *address, uint32_t *length);
+int fcntl(int fd, int command, ...);
+#define SOCK_FLAGS 0x30000000 /* CLOEXEC and NONBLOCK */
+static void set_nonblocking(int fd, int nonblocking) {
+    int flags = fcntl(fd, 3 /* F_GETFL */);
+    if (flags >= 0) fcntl(fd, 4 /* F_SETFL */, nonblocking ? flags | 4 : flags & ~4);
+}
+int __wrap_socket(int domain, int type, int protocol) {
+    int fd = __real_socket(domain, type & ~SOCK_FLAGS, protocol);
+    if (fd < 0)
+        say("boot: no socket (domain %d, type 0x%x, protocol %d): error %d", domain, type,
+            protocol, *__error());
+    else if (type & 0x20000000 /* NONBLOCK */)
+        set_nonblocking(fd, 1);
+    return fd;
+}
+int __wrap_accept4(int socket, void *address, uint32_t *length, int flags) {
+    int fd = accept(socket, address, length);
+    /* The new socket takes after the listening one unless told otherwise. */
+    if (fd >= 0) set_nonblocking(fd, flags & 0x20000000);
+    return fd;
 }
 
 int __real_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length);
