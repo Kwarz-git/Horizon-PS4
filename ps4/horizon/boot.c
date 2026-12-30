@@ -1,6 +1,6 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
- * Linked with --wrap=main and --wrap=sysctl (horizon-game's build script). */
+ * Linked with --wrap of main, sysctl and getcwd (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -16,6 +16,7 @@ int mkdir(const char *path, unsigned mode);
 int chdir(const char *path);
 int setenv(const char *name, const char *value, int overwrite);
 int atexit(void (*handler)(void));
+int *__error(void);
 int snprintf(char *buffer, size_t size, const char *format, ...);
 unsigned int sleep(unsigned int seconds);
 int sceKernelSendNotificationRequest(int device, const void *request, size_t size, int blocking);
@@ -100,6 +101,17 @@ static void ended(void) {
     sleep(5);
 }
 
+/* The console has no working directory to report: relative paths are taken from HOME. */
+char *__wrap_getcwd(char *buffer, size_t size) {
+    static const char home[] = HOME;
+    if (!buffer || size < sizeof home) {
+        *__error() = 34 /* ERANGE */;
+        return NULL;
+    }
+    for (size_t i = 0; i < sizeof home; i++) buffer[i] = home[i];
+    return buffer;
+}
+
 int __real_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length);
 int __wrap_sysctl(const int *name, unsigned length, void *old, size_t *old_length, const void *new_, size_t new_length) {
     /* kern.proc.pathname of this process, which `std::env::current_exe` reads. */
@@ -139,6 +151,7 @@ int __wrap_main(int argc, char **argv) {
     mkdir(HOME, 0777);
     int moved = chdir(HOME);
     setenv("HOME", HOME, 1);
+    setenv("HORIZON_HOME", HOME, 1);
     setenv("RUST_BACKTRACE", "1", 1);
     say("boot: main (argc %d, chdir %d)", argc, moved);
     notify("Horizon : demarrage");
