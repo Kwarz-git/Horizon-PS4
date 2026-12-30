@@ -1,0 +1,25 @@
+--- a/library/std/src/sys/fd/unix.rs	2026-12-30 14:19:39.301802215 +0000
++++ b/library/std/src/sys/fd/unix.rs	2026-12-30 14:19:39.395916028 +0000
+@@ -577,6 +577,7 @@
+         target_os = "nto",
+         target_os = "qnx",
+         target_os = "wasi",
++        target_vendor = "scei",
+     )))]
+     pub fn set_cloexec(&self) -> io::Result<()> {
+         unsafe {
+@@ -613,7 +614,13 @@
+             Ok(())
+         }
+     }
+-    #[cfg(any(target_os = "espidf", target_os = "horizon", target_os = "vita"))]
++    // The same holds on the PS4, where an application spawns no process.
++    #[cfg(any(
++        target_os = "espidf",
++        target_os = "horizon",
++        target_os = "vita",
++        target_vendor = "scei"
++    ))]
+     pub fn set_cloexec(&self) -> io::Result<()> {
+         // FD_CLOEXEC is not supported in ESP-IDF, Horizon OS and Vita but there's no need to,
+         // because none of them supports spawning processes.

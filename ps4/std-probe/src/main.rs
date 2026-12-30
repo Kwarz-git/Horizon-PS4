@@ -165,6 +165,8 @@ fn kernel() -> Result<String, String> {
         fn bind(fd: i32, address: *const u8, length: u32) -> i32;
         fn listen(fd: i32, backlog: i32) -> i32;
         fn close(fd: i32) -> i32;
+        fn fcntl(fd: i32, command: i32, ...) -> i32;
+        fn setsockopt(fd: i32, level: i32, name: i32, value: *const i32, length: u32) -> i32;
     }
     let outcome = |result: i32| match result {
         0 => "ok".to_owned(),
@@ -188,6 +190,17 @@ fn kernel() -> Result<String, String> {
         };
         report(&format!("     kernel/bind with length {length_byte}: {bound}, listen: {listening}"));
     }
+    // What `std` may do to a socket besides bind and listen.
+    // SAFETY: a socket closed here, and an option value that outlives the call.
+    let (flags, reuse) = unsafe {
+        let fd = socket(2, 1, 0);
+        let flags = outcome(fcntl(fd, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */));
+        let reuse = outcome(setsockopt(fd, 0xffff /* SOL_SOCKET */, 4 /* SO_REUSEADDR */, &1, 4));
+        close(fd);
+        (flags, reuse)
+    };
+    report(&format!("     kernel/fcntl F_SETFD: {flags}"));
+    report(&format!("     kernel/setsockopt SO_REUSEADDR: {reuse}"));
     Ok("answers above".to_owned())
 }
 

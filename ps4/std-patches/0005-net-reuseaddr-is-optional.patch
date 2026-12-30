@@ -1,0 +1,15 @@
+--- a/library/std/src/sys/net/connection/socket/mod.rs	2026-12-30 14:19:39.409802218 +0000
++++ b/library/std/src/sys/net/connection/socket/mod.rs	2026-12-30 14:19:39.471992804 +0000
+@@ -570,7 +570,11 @@
+             // https://docs.microsoft.com/en-us/windows/win32/winsock/using-so-reuseaddr-and-so-exclusiveaddruse
+             #[cfg(not(windows))]
+             unsafe {
+-                setsockopt(&sock, c::SOL_SOCKET, c::SO_REUSEADDR, 1 as c_int)?
++                let reuse = setsockopt(&sock, c::SOL_SOCKET, c::SO_REUSEADDR, 1 as c_int);
++                // Only a convenience: the PS4 may refuse it.
++                if cfg!(not(target_vendor = "scei")) {
++                    reuse?;
++                }
+             };
+ 
+             // Bind our new socket
