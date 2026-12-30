@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Builds RADV (Mesa's Vulkan driver for AMD GPUs) for the PS4 as static libraries.
+# The PS4 patches and the header fixes are ps4-kit's (https://github.com/iHaiDeeZ/ps4-kit, MIT),
+# applied to Mesa 26.0.8. Both are fetched at pinned commits.
+# Usage: OPENORBIS=/path/to/OpenOrbis/PS4Toolchain ./build-mesa.sh [work directory]
+# Needs: clang-18 lld-18 llvm-18 meson ninja python3-mako python3-yaml glslang-tools libdrm-dev flex bison
+set -euo pipefail
+: "${OPENORBIS:?set OPENORBIS to the OpenOrbis PS4Toolchain directory (v0.5.2)}"
+here="$(cd "$(dirname "$0")" && pwd)"
+work="$(mkdir -p "${1:-$here/work}" && cd "${1:-$here/work}" && pwd)"
+
+KIT_COMMIT=a59130492a134443ba7ce747e56968127fe11142
+MESA_COMMIT=60e95b787857afbc9a00b693b91c0d9c8923a430 # tag mesa-26.0.8
+
+# fetch <directory> <url> <commit>
+fetch() {
+    [ -d "$1/.git" ] && return
+    git init -q "$1"
+    git -C "$1" fetch -q --depth 1 "$2" "$3"
+    git -C "$1" checkout -q FETCH_HEAD
+}
+fetch "$work/ps4-kit" https://github.com/iHaiDeeZ/ps4-kit "$KIT_COMMIT"
+# A mirror of gitlab.freedesktop.org/mesa/mesa; the commit hash pins the contents.
+fetch "$work/mesa" https://github.com/chaotic-cx/mesa-mirror "$MESA_COMMIT"
+if [ "$(git -C "$work/mesa" rev-parse HEAD)" = "$MESA_COMMIT" ]; then
+    git -C "$work/mesa" -c user.name=build -c user.email=build@localhost \
+        am -q "$work"/ps4-kit/gpu/mesa-patches/*.patch
+fi
+
+export CLANG_VER=18 PSB="$work" PS4_SYSROOT="$work/sysroot" PS4_KIT="$work/ps4-kit"
+bash "$work/ps4-kit/toolchain/prepare-sysroot.sh" > "$work/sysroot.log" 2>&1 ||
+    { tail -20 "$work/sysroot.log"; exit 1; }
+
+flags="'-target', 'x86_64-pc-freebsd12-elf', '-D_GNU_SOURCE', '-D__PS4__', '-D__OPENORBIS__',
+  '-D__ORBIS__', '-DPS4', '-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-fPIC', '-funwind-tables',
+  '-march=btver2', '-isysroot', '$OPENORBIS', '-isystem', '$PS4_SYSROOT/libc-overlay',
+  '-isystem', '$PS4_KIT/gpu/mesa-overlay', '-isystem', '$OPENORBIS/include',
+  '-I/usr/include/libdrm'"
+link="'-fuse-ld=/usr/bin/ld.lld-18', '-nostdlib', '-Wl,-m,elf_x86_64', '-Wl,-pie',
+  '-Wl,--eh-frame-hdr', '-Wl,--script,$OPENORBIS/link.x', '-L$OPENORBIS/lib',
+  '$OPENORBIS/lib/crt1.o', '-lkernel', '-lc', '-lSceLibcInternal'"
+# Only libdrm's headers: there is no DRM on the console.
+mkdir -p "$work/pkgconfig"
+printf 'Name: libdrm_amdgpu\nDescription: headers only\nVersion: 2.4.125\nCflags: -I/usr/include/libdrm\nLibs:\n' \
+    > "$work/pkgconfig/libdrm_amdgpu.pc"
+cat > "$work/cross.ini" <<END
+[binaries]
+c = 'clang-18'
+cpp = 'clang++-18'
+ar = 'llvm-ar-18'
+strip = 'llvm-strip-18'
+pkg-config = 'pkg-config'
+
+[properties]
+needs_exe_wrapper = true
+pkg_config_libdir = '$work/pkgconfig'
+
+[built-in options]
+c_args = [$flags]
+cpp_args = ['-nostdinc++', '-isystem', '$OPENORBIS/include/c++/v1', $flags]
+c_link_args = [$link]
+cpp_link_args = [$link, '$OPENORBIS/lib/libc++.a', '$OPENORBIS/lib/libunwind.a']
+
+[host_machine]
+system = 'freebsd'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'
+END
+
+if [ ! -f "$work/build/build.ninja" ]; then
+    meson setup "$work/build" "$work/mesa" --cross-file="$work/cross.ini" \
+        -Dbuildtype=release -Db_ndebug=true -Ddefault_library=static -Dvulkan-drivers=amd \
+        -Dgallium-drivers= -Dplatforms= -Dllvm=disabled -Damd-use-llvm=false -Dopengl=false \
+        -Dgles1=disabled -Dgles2=disabled -Dglx=disabled -Degl=disabled -Dgbm=disabled \
+        -Dzstd=disabled -Dexpat=disabled -Dxmlconfig=disabled -Dvalgrind=disabled \
+        -Dlibunwind=disabled -Dlmsensors=disabled -Dbuild-tests=false -Dshader-cache=enabled \
+        -Dvulkan-layers= -Dtools= -Dvideo-codecs= -Dspirv-tools=disabled -Dperfetto=false \
+        -Dselinux=false -Dradv-build-id="$(cat "$PS4_KIT"/gpu/mesa-patches/*.patch | sha1sum | cut -c1-40)" \
+        > "$work/setup.log" || { tail -30 "$work/setup.log"; exit 1; }
+fi
+# Only the libraries: Mesa's tools do not link for the PS4.
+ninja -C "$work/build" src/amd/vulkan/libvulkan_radeon.a src/amd/common/libamd_common.a \
+    src/amd/compiler/libaco.a src/amd/addrlib/libaddrlib.a src/vulkan/util/libvulkan_util.a \
+    src/compiler/spirv/libvtn.a src/compiler/nir/libnir.a src/compiler/libcompiler.a \
+    src/util/libxmlconfig.a src/util/libmesa_util.a src/util/libmesa_util_simd.a \
+    src/util/libmesa_util_clflush.a src/util/libmesa_util_clflushopt.a src/util/libparson.a \
+    src/util/blake3/libblake3.a src/c11/impl/libmesa_util_c11.a
