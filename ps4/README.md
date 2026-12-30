@@ -64,9 +64,10 @@ OPENORBIS=... MESA_BUILD=... ./horizon/package.sh    # horizon/work/out/*.pkg
 ```
 
 Sound and controllers are left out. The program writes its output and any crash to
-`/data/horizon_client.txt`. In the shadPS4 emulator it starts, finds no prepared game files and
-stops when creating its window: `winit` is built as for FreeBSD (X11, Wayland), which the console
-does not have. Not yet run on a console.
+`/data/horizon_client.txt`.
+
+On a PS4 Slim it creates its Vulkan device and pipelines and draws its "No prepared game files"
+screen. It has no input yet, and no game files.
 
 ## wgpu
 
