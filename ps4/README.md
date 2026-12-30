@@ -63,11 +63,23 @@ fixed block of at most 2 GiB, to be sized again once the GPU driver is in.
 OPENORBIS=... MESA_BUILD=... ./horizon/package.sh    # horizon/work/out/*.pkg
 ```
 
-Sound and controllers are left out. The program writes its output and any crash to
-`/data/horizon_client.txt`.
+The package holds no Minecraft files. Copy the prepared folder of your own copy, made by Horizon on
+a computer (`.local/horizon-client/26.4.1`, holding `horizon-resources.json`), by FTP to the same
+path under `/data/horizon`. The program writes its output and any crash to
+`/data/horizon_client.txt`; GoldHEN's klog server (port 3232) shows what the kernel says.
 
-On a PS4 Slim it creates its Vulkan device and pipelines and draws its "No prepared game files"
-screen. It has no input yet, and no game files.
+**On a PS4 Slim** a single player world can be created and played with the controller, with sound,
+and is still there, with the changes made to it, after a restart.
+
+| | State |
+|---|---|
+| Shader packs | **Do not enable one**: the first tried hung the GPU (error CE-36329-3), and the console needed many restarts. To undo a saved choice, delete `horizon-graphics.txt` |
+| Mods | Built to run on Wasmtime's interpreter; not tried |
+| Multiplayer, Microsoft account | Not tried; there is no sign-in on the console |
+| Launcher | Not ported: it is a desktop application |
+| Controller vibration | None |
+
+One freeze on "Loading terrain" left no trace and has not happened again.
 
 ## wgpu
 
