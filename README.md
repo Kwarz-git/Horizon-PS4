@@ -10,7 +10,7 @@ files: you need your own copy of Minecraft: Java Edition. Not affiliated with Mo
 
 | Step | State |
 |---|---|
-| Rust `std` on PS4, packaged as a `.pkg` | Runs on a PS4 Slim; files and random numbers being fixed |
+| Rust `std` on PS4, packaged as a `.pkg` | Every check passes on a PS4 Slim |
 | Vulkan driver (Mesa RADV) | Compiles; not yet linked into a program or run |
 | Vulkan triangle from Rust | To do |
 | `wgpu` presenting to the television | To do |

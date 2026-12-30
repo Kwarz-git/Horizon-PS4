@@ -27,11 +27,10 @@ Each check writes `run`, then `ok` or `FAIL`. A `run` with nothing after it is w
 
 ## Results on a console (PS4 Slim)
 
-errors, memory, threads, time, hashing and files pass. The console refuses `lstat` (operation not
-permitted), worked around in the shim. `std`'s `TcpListener::bind` fails with invalid argument while
-the kernel's `bind` and `listen` succeed: the `fcntl` and `SO_REUSEADDR` calls `std` adds are now
-optional; not yet run again.
-`sceRandomGetRandomNumber` must not be called without loading libSceRandom: it killed the first run.
+Every check passes. What the console refused on the way, and is now worked around: `lstat`
+(operation not permitted), `fcntl(F_SETFD)` (invalid argument), and `sceRandomGetRandomNumber`
+without libSceRandom loaded (kills the application). Non-blocking sockets and host name resolution
+are not tested.
 
 ## Results in the emulator (shadPS4 0.22.0)
 
