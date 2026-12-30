@@ -4,13 +4,15 @@ use std::fs::OpenOptions;
 use std::io::Write;
 
 /// `PROBE_NAME`, at build time, keeps the reports of the variants apart.
-pub const PATH: &str = match option_env!("PROBE_NAME") {
-    Some(_) => concat!("/data/horizon_gpu_probe_", env!("PROBE_NAME"), ".txt"),
-    None => "/data/horizon_gpu_probe.txt",
-};
+pub fn path() -> String {
+    match option_env!("PROBE_NAME") {
+        Some(name) => format!("/data/horizon_gpu_probe_{name}.txt"),
+        None => "/data/horizon_gpu_probe.txt".to_owned(),
+    }
+}
 
 pub fn line(text: &str) {
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(PATH) {
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path()) {
         let _ = writeln!(file, "{text}");
         let _ = file.sync_all();
     }

@@ -45,7 +45,7 @@ fn draw(screen: &mut Screen) -> Result<(), String> {
 
 #[unsafe(no_mangle)]
 extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
-    let _ = std::fs::remove_file(report::PATH);
+    let _ = std::fs::remove_file(report::path());
     report::line("Horizon PS4 gpu probe 3");
     crash::install();
     match run() {
