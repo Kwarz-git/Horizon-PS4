@@ -67,7 +67,9 @@ OPENORBIS=... MESA_BUILD=$PWD/mesa/work/build ./package.sh wgpu-probe HRZN00006 
 `wgpu-hal` takes Vulkan from the linked driver (through ps4-kit's presenter, which adds the surface
 and the swapchain on VideoOut) instead of loading a library. The program turns a textured cube and
 writes `/data/horizon_wgpu_probe.txt`. In shadPS4 it stops at adapter enumeration, as the driver
-does there. **Not yet run on a console.**
+does there. **It works on a PS4 Slim**: the textured cube turns at 59.9 frames a second with none missed
+after the first five seconds (55.4 over the first 300 frames, which include the start), the GPU
+busy 0.6 ms a frame.
 
 ## Credits
 
