@@ -1,5 +1,5 @@
 //! winit on the PS4: one window that is the whole screen, and an event loop with redraws, user
-//! events and timers. No input yet. Copied into winit as `platform_impl/ps4/mod.rs` by
+//! events and timers. The controller stands in for a mouse and a few keys. Copied into winit as `platform_impl/ps4/mod.rs` by
 //! `ps4/horizon/fetch.sh`; winit's code for Orbital, the closest platform, is what selects it.
 
 use std::cell::Cell;
@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::{mpsc, Arc, Condvar, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use smol_str::SmolStr;
 
@@ -16,7 +16,7 @@ use crate::dpi::{PhysicalPosition, PhysicalSize, Position, Size};
 use crate::error::{self, EventLoopError};
 use crate::event::{self, StartCause};
 use crate::event_loop::{self, ControlFlow, DeviceEvents};
-use crate::keyboard::{Key, NativeKeyCode, PhysicalKey};
+use crate::keyboard::{Key, KeyCode, KeyLocation, NamedKey, NativeKeyCode, PhysicalKey};
 use crate::platform_impl::Fullscreen;
 use crate::window::{
     self, CustomCursor as RootCustomCursor, CustomCursorSource, ImePurpose, Theme,
@@ -139,6 +139,140 @@ impl VideoModeHandle {
     }
 }
 
+/// The controller of the user who started the game, read through libScePad.
+struct Pad {
+    handle: i32,
+    buttons: u32,
+    pointer: (f64, f64),
+    read: Instant,
+}
+
+/// How often the controller is read.
+const PAD_PERIOD: Duration = Duration::from_millis(8);
+
+const CROSS: u32 = 0x4000;
+const L2: u32 = 0x100;
+const R2: u32 = 0x200;
+const KEYS: [(u32, KeyCode, NamedKey); 7] = [
+    (0x10, KeyCode::ArrowUp, NamedKey::ArrowUp),
+    (0x20, KeyCode::ArrowRight, NamedKey::ArrowRight),
+    (0x40, KeyCode::ArrowDown, NamedKey::ArrowDown),
+    (0x80, KeyCode::ArrowLeft, NamedKey::ArrowLeft),
+    (0x2000, KeyCode::Escape, NamedKey::Escape), // circle
+    (0x8000, KeyCode::Enter, NamedKey::Enter),   // square
+    (0x8, KeyCode::Escape, NamedKey::Escape),    // options
+];
+
+#[link(name = "SceUserService")]
+extern "C" {
+    fn sceUserServiceInitialize(parameters: *const u8) -> i32;
+    fn sceUserServiceGetInitialUser(user: *mut i32) -> i32;
+}
+
+#[link(name = "ScePad")]
+extern "C" {
+    fn scePadInit() -> i32;
+    fn scePadOpen(user: i32, kind: i32, index: i32, parameters: *const u8) -> i32;
+    fn scePadReadState(handle: i32, data: *mut u8) -> i32;
+}
+
+impl Pad {
+    fn open() -> Self {
+        let mut user = 0;
+        // SAFETY: null parameters ask for the defaults; `user` receives one id.
+        let handle = unsafe {
+            sceUserServiceInitialize(std::ptr::null());
+            sceUserServiceGetInitialUser(&mut user);
+            scePadInit();
+            scePadOpen(user, 0, 0, std::ptr::null())
+        };
+        if handle < 0 {
+            tracing::warn!("no controller: scePadOpen = {handle:#x}");
+        }
+        let centre = (f64::from(SCREEN.0) / 2.0, f64::from(SCREEN.1) / 2.0);
+        Self { handle, buttons: 0, pointer: centre, read: Instant::now() }
+    }
+
+    /// What changed since the last read.
+    fn read(&mut self, events: &mut Vec<event::WindowEvent>) {
+        let elapsed = self.read.elapsed();
+        if self.handle < 0 || elapsed < PAD_PERIOD {
+            return;
+        }
+        self.read = Instant::now();
+        // OrbisPadData is shorter: the buttons, then the two sticks, come first.
+        let mut data = [0u64; 64];
+        // SAFETY: room for more than one OrbisPadData, suitably aligned.
+        if unsafe { scePadReadState(self.handle, data.as_mut_ptr().cast()) } != 0 {
+            return;
+        }
+        let bytes = data[0].to_ne_bytes();
+        let buttons = u32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        let stick = |value: u8| {
+            let value = (f64::from(value) - 127.5) / 127.5;
+            // Sticks do not rest exactly at their centre.
+            if value.abs() < 0.15 {
+                0.0
+            } else {
+                value
+            }
+        };
+        let (x, y) = (stick(bytes[4]), stick(bytes[5]));
+        let device_id = event::DeviceId(DeviceId);
+        if x != 0.0 || y != 0.0 {
+            // A full push crosses the screen in a second and a half.
+            let step = elapsed.as_secs_f64().min(0.05) * 1300.0;
+            self.pointer.0 = (self.pointer.0 + x * step).clamp(0.0, f64::from(SCREEN.0 - 1));
+            self.pointer.1 = (self.pointer.1 + y * step).clamp(0.0, f64::from(SCREEN.1 - 1));
+            events.push(event::WindowEvent::CursorMoved {
+                device_id,
+                position: self.pointer.into(),
+            });
+        }
+        let changed = buttons ^ self.buttons;
+        self.buttons = buttons;
+        let state = |bit: u32| match buttons & bit != 0 {
+            true => event::ElementState::Pressed,
+            false => event::ElementState::Released,
+        };
+        for (bits, button) in [(CROSS | R2, event::MouseButton::Left), (L2, event::MouseButton::Right)]
+        {
+            if changed & bits != 0 {
+                // The pointer's place first: nothing may have moved it yet.
+                events.push(event::WindowEvent::CursorMoved {
+                    device_id,
+                    position: self.pointer.into(),
+                });
+                events.push(event::WindowEvent::MouseInput {
+                    device_id,
+                    state: state(bits),
+                    button,
+                });
+            }
+        }
+        for (bit, code, named) in KEYS {
+            if changed & bit != 0 {
+                events.push(event::WindowEvent::KeyboardInput {
+                    device_id,
+                    event: event::KeyEvent {
+                        physical_key: PhysicalKey::Code(code),
+                        logical_key: Key::Named(named),
+                        text: None,
+                        location: KeyLocation::Standard,
+                        state: state(bit),
+                        repeat: false,
+                        platform_specific: KeyEventExtra {
+                            key_without_modifiers: Key::Named(named),
+                            text_with_all_modifiers: None,
+                        },
+                    },
+                    is_synthetic: false,
+                });
+            }
+        }
+    }
+}
+
 /// What wakes a waiting loop, and what it then finds.
 #[derive(Default)]
 struct Pending {
@@ -168,24 +302,13 @@ impl Shared {
     }
 
     /// Returns when woken, or at `deadline`: true if it was the deadline.
-    fn wait(&self, deadline: Option<Instant>) -> bool {
+    fn wait(&self, deadline: Instant) -> bool {
         let mut pending = self.pending();
         while !pending.awake {
-            match deadline {
-                None => {
-                    pending = self.wake.wait(pending).unwrap_or_else(|e| e.into_inner());
-                },
-                Some(deadline) => {
-                    let Some(left) = deadline.checked_duration_since(Instant::now()) else {
-                        return true;
-                    };
-                    pending = self
-                        .wake
-                        .wait_timeout(pending, left)
-                        .unwrap_or_else(|e| e.into_inner())
-                        .0;
-                },
-            }
+            let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+                return true;
+            };
+            pending = self.wake.wait_timeout(pending, left).unwrap_or_else(|e| e.into_inner()).0;
         }
         false
     }
@@ -222,6 +345,10 @@ impl<T: 'static> EventLoop<T> {
         let shared = target.p.shared.clone();
         let mut start_cause = StartCause::Init;
         let window = |id, event| event::Event::WindowEvent { window_id: RootWindowId(id), event };
+        let mut pad = Pad::open();
+        let mut input = Vec::new();
+        // The last window made is the one input goes to.
+        let mut focused = None;
         loop {
             handler(event::Event::NewEvents(start_cause), target);
             if start_cause == StartCause::Init {
@@ -234,14 +361,22 @@ impl<T: 'static> EventLoop<T> {
                 (std::mem::take(&mut pending.creates), std::mem::take(&mut pending.destroys))
             };
             for id in creates {
+                focused = Some(id);
                 handler(window(id, event::WindowEvent::Resized(SCREEN.into())), target);
                 handler(window(id, event::WindowEvent::Focused(true)), target);
             }
             for id in destroys {
+                focused = focused.filter(|&window| window != id);
                 handler(window(id, event::WindowEvent::Destroyed), target);
             }
             while let Ok(event) = self.user_events_receiver.try_recv() {
                 handler(event::Event::UserEvent(event), target);
+            }
+            pad.read(&mut input);
+            for event in input.drain(..) {
+                if let Some(id) = focused {
+                    handler(window(id, event), target);
+                }
             }
             let redraws = std::mem::take(&mut shared.pending().redraws);
             for id in redraws {
@@ -259,16 +394,23 @@ impl<T: 'static> EventLoop<T> {
                 ControlFlow::Wait => None,
                 ControlFlow::WaitUntil(instant) => Some(instant),
             };
+            // Waits in slices, to read the controller between them.
             let start = Instant::now();
-            start_cause = match requested_resume {
-                Some(requested_resume) if shared.wait(Some(requested_resume)) => {
-                    StartCause::ResumeTimeReached { start, requested_resume }
-                },
-                Some(_) => StartCause::WaitCancelled { start, requested_resume },
-                None => {
-                    shared.wait(None);
-                    StartCause::WaitCancelled { start, requested_resume }
-                },
+            start_cause = loop {
+                let slice = Instant::now() + PAD_PERIOD;
+                let deadline = requested_resume.map_or(slice, |resume| resume.min(slice));
+                if !shared.wait(deadline) {
+                    break StartCause::WaitCancelled { start, requested_resume };
+                }
+                if let Some(requested_resume) = requested_resume {
+                    if Instant::now() >= requested_resume {
+                        break StartCause::ResumeTimeReached { start, requested_resume };
+                    }
+                }
+                pad.read(&mut input);
+                if !input.is_empty() {
+                    break StartCause::WaitCancelled { start, requested_resume };
+                }
             };
         }
         handler(event::Event::LoopExiting, target);
