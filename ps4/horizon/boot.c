@@ -216,17 +216,107 @@ int scePthreadAttrSetstacksize(void **attributes, size_t size);
 int scePthreadCreate(void **thread, void **attributes, void *(*start)(void *), void *argument, const char *name);
 int scePthreadJoin(void *thread, void **result);
 
-/* A thread that cannot be made says why in the report. */
+/* Thread stacks come from the heap (direct memory, gigabytes). The system would take them from
+ * flexible memory, a few hundred MiB that the game's threads use up before it has loaded.
+ *
+ * A stack is never freed: once its thread has ended a while ago, another thread gets it. */
+void *memalign(size_t alignment, size_t size);
+void free(void *pointer);
+int sceKernelMprotect(const void *address, size_t size, int protection);
+uint64_t sceKernelGetProcessTime(void);
+int pthread_mutex_lock(void **mutex);
+int pthread_mutex_unlock(void **mutex);
+int pthread_key_create(int *key, void (*destructor)(void *));
+int pthread_setspecific(int key, const void *value);
+int pthread_attr_init(void **attributes);
+int pthread_attr_destroy(void **attributes);
 int pthread_attr_getstacksize(void *const *attributes, size_t *size);
+int pthread_attr_getstack(void *const *attributes, void **address, size_t *size);
+int pthread_attr_setstack(void **attributes, void *address, size_t size);
+int pthread_attr_getdetachstate(void *const *attributes, int *state);
+int pthread_attr_setdetachstate(void **attributes, int state);
 int __real_pthread_create(void **thread, void *const *attributes, void *(*start)(void *), void *argument);
+
+#define GUARD ((size_t)16 * 1024)
+#define STACKS 512
+static struct stack {
+    char *block; /* the guard page, then the stack */
+    size_t size;
+    uint64_t ended; /* 0 while a thread runs on it */
+    void *(*start)(void *);
+    void *argument;
+} stacks[STACKS];
+static void *stacks_lock;
+static int stack_key = -1;
+
+static void stack_ended(void *slot) {
+    pthread_mutex_lock(&stacks_lock);
+    ((struct stack *)slot)->ended = sceKernelGetProcessTime() | 1;
+    pthread_mutex_unlock(&stacks_lock);
+}
+
+static void *on_stack(void *slot) {
+    struct stack *stack = slot;
+    pthread_setspecific(stack_key, slot);
+    return stack->start(stack->argument);
+}
+
+/* A stack of at least `size` bytes, marked as running; null when there is none to be had. */
+static struct stack *take_stack(size_t size) {
+    struct stack *found = NULL, *unused = NULL;
+    pthread_mutex_lock(&stacks_lock);
+    if (stack_key < 0 && pthread_key_create(&stack_key, stack_ended) != 0) stack_key = -1;
+    uint64_t now = sceKernelGetProcessTime();
+    for (int i = 0; stack_key >= 0 && i < STACKS && !found; i++) {
+        struct stack *stack = &stacks[i];
+        if (!stack->block) {
+            if (!unused) unused = stack;
+        } else if (stack->ended && now - stack->ended > 1000000 && stack->size >= size &&
+                   stack->size <= 2 * size) {
+            found = stack;
+        }
+    }
+    if (!found && unused) {
+        unused->block = memalign(GUARD, GUARD + size);
+        if (unused->block) {
+            sceKernelMprotect(unused->block, GUARD, 0); /* an overflow faults here */
+            unused->size = size;
+            found = unused;
+        }
+    }
+    if (found) found->ended = 0;
+    pthread_mutex_unlock(&stacks_lock);
+    return found;
+}
+
+/* A thread that cannot be made says why in the report. */
 int __wrap_pthread_create(void **thread, void *const *attributes, void *(*start)(void *), void *argument) {
-    int result = __real_pthread_create(thread, attributes, start, argument);
+    size_t size = 0, given_size = 0;
+    void *given = NULL, *own = NULL;
+    int detached = 0, result = -1;
+    if (attributes) {
+        pthread_attr_getstacksize(attributes, &size);
+        pthread_attr_getstack(attributes, &given, &given_size);
+        pthread_attr_getdetachstate(attributes, &detached);
+    }
+    if (size < 64 * 1024) size = 2 * 1024 * 1024;
+    size = (size + GUARD - 1) & ~(GUARD - 1);
+    struct stack *stack = given ? NULL : take_stack(size);
+    if (stack && pthread_attr_init(&own) == 0) {
+        pthread_attr_setdetachstate(&own, detached);
+        stack->start = start;
+        stack->argument = argument;
+        if (pthread_attr_setstack(&own, stack->block + GUARD, stack->size) == 0)
+            result = __real_pthread_create(thread, &own, on_stack, stack);
+        pthread_attr_destroy(&own);
+    }
+    if (stack && result != 0) stack_ended(stack);
+    if (result != 0) result = __real_pthread_create(thread, attributes, start, argument);
     if (result != 0) {
-        size_t stack = 0, flexible = 0;
-        if (attributes) pthread_attr_getstacksize(attributes, &stack);
+        size_t flexible = 0;
         sceKernelAvailableFlexibleMemorySize(&flexible);
         say("boot: no thread (error %d): stack %zu KiB, %zu KiB of flexible memory free", result,
-            stack / 1024, flexible / 1024);
+            size / 1024, flexible / 1024);
     }
     return result;
 }
@@ -257,8 +347,6 @@ int __wrap_main(int argc, char **argv) {
     setenv("HOME", HOME, 1);
     setenv("HORIZON_HOME", HOME, 1);
     setenv("RUST_BACKTRACE", "1", 1);
-    /* The console takes thread stacks from a small memory. */
-    setenv("RUST_MIN_STACK", "1048576", 1);
     size_t flexible = 0;
     sceKernelAvailableFlexibleMemorySize(&flexible);
     say("boot: %zu KiB of flexible memory free", flexible / 1024);
