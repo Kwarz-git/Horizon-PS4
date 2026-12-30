@@ -1,0 +1,126 @@
+diff --git a/crates/horizon-client/Cargo.toml b/crates/horizon-client/Cargo.toml
+index fe4fc7dd..0ffa5346 100644
+--- a/crates/horizon-client/Cargo.toml
++++ b/crates/horizon-client/Cargo.toml
+@@ -90,7 +90,6 @@ crc32fast = "1"
+ zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
+ # Controllers (evdev + libudev on Linux, IOKit on macOS, Windows.Gaming.Input); the `controllers` feature.
+ gilrs = { version = "0.11", optional = true }
+-sdl3 = { version = "0.23.0", default-features = false, features = ["build-from-source-static", "build-from-source-unix-console", "static-link"], optional = true }
+ # The DualSense's rumble, adaptive triggers and lights, and an Xbox One pad's impulse triggers,
+ # over HID (gilrs only reads them).
+ horizon-dualsense = { path = "../horizon-dualsense", optional = true }
+@@ -240,3 +239,7 @@ horizon-perf = { path = "../horizon-perf" }
+ horizon-pregen-runner = { path = "../horizon-pregen-runner" }
+ # Every WGSL shader translated as wgpu's DirectX 12 backend does (gfx.rs tests).
+ naga = { version = "31.0.1", features = ["wgsl-in", "hlsl-out", "msl-out", "spv-out"] }
++
++# SDL reads Steam controllers; there are none on the PS4, and it does not build for it.
++[target.'cfg(not(target_vendor = "scei"))'.dependencies]
++sdl3 = { version = "0.23.0", default-features = false, features = ["build-from-source-static", "build-from-source-unix-console", "static-link"], optional = true }
+diff --git a/crates/horizon-client/src/game/interface/pad/hardware.rs b/crates/horizon-client/src/game/interface/pad/hardware.rs
+index 0c10d819..f17ae7f0 100644
+--- a/crates/horizon-client/src/game/interface/pad/hardware.rs
++++ b/crates/horizon-client/src/game/interface/pad/hardware.rs
+@@ -18,6 +18,7 @@ mod grips;
+ mod hid_layout;
+ mod joycon_pair;
+ mod sdl_row;
++#[cfg_attr(target_vendor = "scei", path = "steam_sdl_ps4.rs")]
+ mod steam_sdl;
+ mod trigger_effects;
+ mod triggers;
+diff --git a/crates/horizon-client/src/game/interface/pad/hardware/steam_sdl_ps4.rs b/crates/horizon-client/src/game/interface/pad/hardware/steam_sdl_ps4.rs
+new file mode 100644
+index 00000000..3f21a23f
+--- /dev/null
++++ b/crates/horizon-client/src/game/interface/pad/hardware/steam_sdl_ps4.rs
+@@ -0,0 +1,88 @@
++//! No SDL on the PS4: it only reads Steam and Switch 2 controllers, which the console has none of.
++
++use horizon_client::gamepad::{PadState, Seen};
++
++pub(super) fn pump(_gilrs: Option<&gilrs::Gilrs>) {}
++
++pub(super) fn close() {}
++
++pub(super) fn forget(_id: gilrs::GamepadId) {}
++
++pub(super) fn connected(_id: gilrs::GamepadId, _pad: &gilrs::Gamepad) {}
++
++pub(super) fn mapped(_id: gilrs::GamepadId) -> bool {
++    false
++}
++
++pub(super) fn replay(
++    _id: gilrs::GamepadId,
++    _seen: &mut Seen,
++    _peaks: &mut [[f32; 2]; 2],
++    _common: Option<PadState>,
++) {
++}
++
++pub(super) fn state_for(
++    _gilrs: &gilrs::Gilrs,
++    _id: gilrs::GamepadId,
++    _vendor: Option<u16>,
++    _product: Option<u16>,
++) -> Option<PadState> {
++    None
++}
++
++pub(super) fn state_any(
++    _seen: &mut Seen,
++    _peaks: &mut [[f32; 2]; 2],
++) -> Option<(PadState, String, u16, u16)> {
++    None
++}
++
++pub(super) fn with_extras(common: PadState, _sdl: PadState) -> PadState {
++    common
++}
++
++pub(super) fn is_switch_2(_vendor: Option<u16>, _product: Option<u16>) -> bool {
++    false
++}
++
++pub(super) fn is_steam_physical(_vendor: Option<u16>, _product: Option<u16>) -> bool {
++    false
++}
++
++pub(super) mod rumble {
++    use super::super::{Grips, PadId};
++    use horizon_client::gamepad::Pulse;
++
++    pub(crate) fn supported(_vendor: Option<u16>, _product: Option<u16>) -> bool {
++        false
++    }
++
++    #[derive(Default)]
++    pub(crate) struct Motor;
++
++    impl Motor {
++        pub(in super::super) fn play_mapped(
++            &mut self,
++            grips: &mut Grips,
++            gilrs: &mut gilrs::Gilrs,
++            id: PadId,
++            pulse: Pulse,
++        ) -> bool {
++            grips.play(gilrs, id, pulse);
++            false
++        }
++
++        pub(crate) fn follow(&mut self, _active: Option<gilrs::GamepadId>, _solo: bool) {}
++
++        pub(crate) fn stop(&mut self) {}
++
++        pub(crate) fn play(
++            &mut self,
++            _source: Option<(&gilrs::Gilrs, gilrs::GamepadId)>,
++            _pulse: Pulse,
++        ) -> bool {
++            false
++        }
++    }
++}
