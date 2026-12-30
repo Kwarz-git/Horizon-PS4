@@ -56,6 +56,11 @@ flags+=(-C "link-arg=--defsym=ps4_inputs_$inputs=0")
 # Separated by 0x1f so that paths with spaces survive.
 CARGO_ENCODED_RUSTFLAGS="$(IFS=$'\x1f'; echo "${flags[*]}")"
 export CARGO_ENCODED_RUSTFLAGS
+
+# C code of dependencies (built by the `cc` crate) is compiled against the console's headers.
+export CC_x86_64_scei_ps4=clang-18 CXX_x86_64_scei_ps4=clang++-18 AR_x86_64_scei_ps4=llvm-ar-18
+export CFLAGS_x86_64_scei_ps4="--target=x86_64-pc-freebsd12-elf -march=btver2 -funwind-tables -D__PS4__ -D__OPENORBIS__ -D_BSD_SOURCE -isysroot $OPENORBIS -isystem $OPENORBIS/include"
+export CXXFLAGS_x86_64_scei_ps4="-nostdinc++ -isystem $OPENORBIS/include/c++/v1 $CFLAGS_x86_64_scei_ps4"
 export RUSTC_BOOTSTRAP=1 __CARGO_TESTS_ONLY_SRC_ROOT="$src/library"
 
 cd "$here/$crate"
