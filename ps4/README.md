@@ -28,8 +28,9 @@ Each check writes `run`, then `ok` or `FAIL`. A `run` with nothing after it is w
 
 | Check | Result |
 |---|---|
-| errors, memory (512 MiB), threads, time, files, hashing | pass |
-| network (TCP on loopback) | `bind` fails with error 13, cause not established |
+| errors, memory (512 MiB), threads, time, files, hashing, network (TCP on loopback) | pass |
+
+shadPS4 refuses to bind ports 40000 and above (and several ranges below), with error 13.
 
 Limits of the emulator run: `sceRandomGetRandomNumber`, `poll`, `getsockname` and
 `cpuset_getaffinity` are stubs there, so nothing is proven about them.

@@ -101,7 +101,7 @@ fn memory() -> Result<String, String> {
 fn network() -> Result<String, String> {
     let at = |step: &'static str| move |e: std::io::Error| format!("{step}: {e}");
     // A fixed port: shadPS4 does not implement getsockname.
-    let address = "127.0.0.1:47321";
+    let address = "127.0.0.1:27321";
     let listener = TcpListener::bind(address).map_err(at("bind"))?;
     let client = std::thread::spawn(move || {
         TcpStream::connect(address)

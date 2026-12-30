@@ -10,7 +10,7 @@ files: you need your own copy of Minecraft: Java Edition. Not affiliated with Mo
 
 | Step | State |
 |---|---|
-| Rust `std` on PS4, packaged as a `.pkg` | Partly checked in the shadPS4 emulator, never on a console |
+| Rust `std` on PS4, packaged as a `.pkg` | Checks pass in the shadPS4 emulator, never run on a console |
 | Vulkan (Mesa RADV) triangle from Rust | To do |
 | `wgpu` presenting to the television | To do |
 | Horizon's client: menu, controller, sound, world | To do |
