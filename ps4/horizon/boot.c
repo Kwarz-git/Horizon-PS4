@@ -1,6 +1,6 @@
 /* What surrounds the game on the console: its output and its crashes go to a file, and the
  * calls the console refuses that the game cannot start without are answered here.
- * Linked with --wrap of main, sysctl, getcwd and chdir (horizon-game's build script). */
+ * Linked with --wrap of main, sysctl, getcwd, chdir, write and writev (horizon-game's build script). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -9,8 +9,8 @@
 
 /* libkernel and libc */
 int open(const char *path, int flags, ...);
-int dup2(int from, int to);
-long write(int fd, const void *buffer, size_t size);
+long __real_write(int fd, const void *buffer, size_t size);
+long __real_writev(int fd, const void *vectors, int count);
 int fsync(int fd);
 int mkdir(const char *path, unsigned mode);
 int setenv(const char *name, const char *value, int overwrite);
@@ -42,14 +42,24 @@ struct module {
 };
 int sceKernelGetModuleInfo(int handle, struct module *info);
 
+/* What the program prints goes to the report. The console is not trusted to redirect the two
+ * standard outputs, so the writes to them are sent there one by one. */
+static int report = -1;
+long __wrap_write(int fd, const void *buffer, size_t size) {
+    return __real_write(fd == 1 || fd == 2 ? report : fd, buffer, size);
+}
+long __wrap_writev(int fd, const void *vectors, int count) {
+    return __real_writev(fd == 1 || fd == 2 ? report : fd, vectors, count);
+}
+
 #define say(...)                                                    \
     do {                                                            \
         char line[320];                                             \
         int length = snprintf(line, sizeof line - 1, __VA_ARGS__);  \
         if (length > (int)sizeof line - 2) length = sizeof line - 2; \
         line[length++] = '\n';                                      \
-        write(2, line, length);                                     \
-        fsync(2);                                                   \
+        __real_write(report, line, length);                         \
+        fsync(report);                                              \
     } while (0)
 
 static void notify(const char *text) {
@@ -161,20 +171,23 @@ static void *run_game(void *unused) {
     return NULL;
 }
 int __wrap_main(int argc, char **argv) {
-    int report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
-    if (report >= 0) dup2(report, 1), dup2(report, 2);
+    report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
+    say("boot: report open (fd %d)", report);
+    notify(report >= 0 ? "Horizon 1 : demarrage" : "Horizon 1 : impossible d'ecrire " REPORT);
     struct action action = {crashed, 0x40 /* SA_SIGINFO */, {0}};
     /* SIGILL, SIGABRT, SIGFPE, SIGBUS, SIGSEGV, SIGSYS. */
     static const int signals[] = {4, 6, 8, 10, 11, 12};
     for (int i = 0; i < 6; i++) sigaction(signals[i], &action, NULL);
+    say("boot: crash handler set");
     mkdir(HOME, 0777);
+    say("boot: folder ready");
     /* No program can be started on the console: the game then does without what they tell. */
     setenv("HORIZON_NO_COMMAND_PROBES", "1", 1);
     setenv("HOME", HOME, 1);
     setenv("HORIZON_HOME", HOME, 1);
     setenv("RUST_BACKTRACE", "1", 1);
     say("boot: main (argc %d)", argc);
-    notify("Horizon : demarrage");
+    notify("Horizon 2 : preparation faite");
     atexit(ended);
     game.argc = argc, game.argv = argv;
     void *attributes, *thread;
@@ -182,7 +195,7 @@ int __wrap_main(int argc, char **argv) {
     scePthreadAttrSetstacksize(&attributes, 16 * 1024 * 1024);
     int started = scePthreadCreate(&thread, &attributes, run_game, NULL, "game");
     if (started == 0)
-        scePthreadJoin(thread, NULL);
+        notify("Horizon 3 : le jeu tourne"), scePthreadJoin(thread, NULL);
     else
         say("boot: no thread for the game: 0x%x", started);
     int code = game.code;

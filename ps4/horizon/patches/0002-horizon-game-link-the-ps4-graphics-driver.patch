@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-game/build.rs b/crates/horizon-game/build.rs
-index a809ee5f..5e307811 100644
+index a809ee5f..9cbf393e 100644
 --- a/crates/horizon-game/build.rs
 +++ b/crates/horizon-game/build.rs
-@@ -3,6 +3,42 @@
+@@ -3,6 +3,44 @@
  #[path = "../../packaging/windows/exe.rs"]
  mod windows_exe;
  
@@ -34,6 +34,8 @@ index a809ee5f..5e307811 100644
 +    println!("cargo:rustc-link-arg=--wrap=sysctl");
 +    println!("cargo:rustc-link-arg=--wrap=getcwd");
 +    println!("cargo:rustc-link-arg=--wrap=chdir");
++    println!("cargo:rustc-link-arg=--wrap=write");
++    println!("cargo:rustc-link-arg=--wrap=writev");
 +    // Optional functions the console does not have: left in the import table, they stop the
 +    // packaging; at address 0 the program sees them as absent.
 +    for symbol in [
