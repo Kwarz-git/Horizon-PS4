@@ -1,5 +1,5 @@
 diff --git a/crates/horizon-guest-stack/src/guest_stack_constants.rs b/crates/horizon-guest-stack/src/guest_stack_constants.rs
-index 9d9cd636..84abaac1 100644
+index 9d9cd636..b2b2b2c9 100644
 --- a/crates/horizon-guest-stack/src/guest_stack_constants.rs
 +++ b/crates/horizon-guest-stack/src/guest_stack_constants.rs
 @@ -1,5 +1,12 @@
@@ -7,14 +7,14 @@ index 9d9cd636..84abaac1 100644
  /// covers about 70k plain frames, including Java's deepest reported 59k case.
 +#[cfg(not(target_vendor = "scei"))]
  pub const GUEST_STACK_BYTES: usize = 128 * 1024 * 1024;
-+/// The PS4 has no room for that in each thread that may run a guest.
++/// The PS4 takes thread stacks from a small memory: deep guests (mods, long function chains) get less.
 +#[cfg(target_vendor = "scei")]
-+pub const GUEST_STACK_BYTES: usize = 12 * 1024 * 1024;
++pub const GUEST_STACK_BYTES: usize = 2 * 1024 * 1024;
  /// Room for Rust host frames below the guest and synchronous host imports above it.
 +#[cfg(not(target_vendor = "scei"))]
  pub const HOST_HEADROOM: usize = 8 * 1024 * 1024;
 +#[cfg(target_vendor = "scei")]
-+pub const HOST_HEADROOM: usize = 4 * 1024 * 1024;
++pub const HOST_HEADROOM: usize = 1024 * 1024;
 diff --git a/crates/horizon-guest-stack/src/lib.rs b/crates/horizon-guest-stack/src/lib.rs
 index f1961146..697af132 100644
 --- a/crates/horizon-guest-stack/src/lib.rs

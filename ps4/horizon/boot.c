@@ -20,6 +20,7 @@ int snprintf(char *buffer, size_t size, const char *format, ...);
 unsigned int sleep(unsigned int seconds);
 int sceKernelSendNotificationRequest(int device, const void *request, size_t size, int blocking);
 int sceKernelGetModuleList(int *handles, size_t count, size_t *available);
+int sceKernelAvailableFlexibleMemorySize(size_t *size);
 
 struct action {
     void (*handler)(int, const uint8_t *, const uint8_t *);
@@ -160,6 +161,21 @@ int scePthreadAttrSetstacksize(void **attributes, size_t size);
 int scePthreadCreate(void **thread, void **attributes, void *(*start)(void *), void *argument, const char *name);
 int scePthreadJoin(void *thread, void **result);
 
+/* A thread that cannot be made says why in the report. */
+int pthread_attr_getstacksize(void *const *attributes, size_t *size);
+int __real_pthread_create(void **thread, void *const *attributes, void *(*start)(void *), void *argument);
+int __wrap_pthread_create(void **thread, void *const *attributes, void *(*start)(void *), void *argument) {
+    int result = __real_pthread_create(thread, attributes, start, argument);
+    if (result != 0) {
+        size_t stack = 0, flexible = 0;
+        if (attributes) pthread_attr_getstacksize(attributes, &stack);
+        sceKernelAvailableFlexibleMemorySize(&flexible);
+        say("boot: no thread (error %d): stack %zu KiB, %zu KiB of flexible memory free", result,
+            stack / 1024, flexible / 1024);
+    }
+    return result;
+}
+
 int __real_main(int argc, char **argv);
 static struct {
     int argc, code;
@@ -186,13 +202,18 @@ int __wrap_main(int argc, char **argv) {
     setenv("HOME", HOME, 1);
     setenv("HORIZON_HOME", HOME, 1);
     setenv("RUST_BACKTRACE", "1", 1);
+    /* The console takes thread stacks from a small memory. */
+    setenv("RUST_MIN_STACK", "1048576", 1);
+    size_t flexible = 0;
+    sceKernelAvailableFlexibleMemorySize(&flexible);
+    say("boot: %zu KiB of flexible memory free", flexible / 1024);
     say("boot: main (argc %d)", argc);
     notify("Horizon 2 : preparation faite");
     atexit(ended);
     game.argc = argc, game.argv = argv;
     void *attributes, *thread;
     scePthreadAttrInit(&attributes);
-    scePthreadAttrSetstacksize(&attributes, 16 * 1024 * 1024);
+    scePthreadAttrSetstacksize(&attributes, 4 * 1024 * 1024);
     int started = scePthreadCreate(&thread, &attributes, run_game, NULL, "game");
     if (started == 0)
         notify("Horizon 3 : le jeu tourne"), scePthreadJoin(thread, NULL);
