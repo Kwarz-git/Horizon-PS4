@@ -179,3 +179,59 @@ int pthread_once(int *once, void (*init)(void)) {
         sched_yield();
     return 0;
 }
+
+/* What the game's dependencies ask for on top of `std`. */
+int kevent(int queue, const void *changes, int change_count, void *events, int event_count, const void *timeout);
+int compat_kevent(int queue, const void *changes, int change_count, void *events, int event_count,
+                  const void *timeout) __asm__("kevent@FBSD_1.0");
+int compat_kevent(int queue, const void *changes, int change_count, void *events, int event_count,
+                  const void *timeout) {
+    return kevent(queue, changes, change_count, events, event_count, timeout);
+}
+
+static int unsupported(void) {
+    *__error() = 78 /* ENOSYS */;
+    return -1;
+}
+
+/* Only what needs no directory descriptor: the console exports no *at call. */
+int compat_fstatat(int directory, const char *path, void *out, int flags) __asm__("fstatat@FBSD_1.1");
+int compat_fstatat(int directory, const char *path, void *out, int flags) {
+    if (directory != -100 /* AT_FDCWD */ && path[0] != '/') return unsupported();
+    return (flags & 0x200 /* AT_SYMLINK_NOFOLLOW */) ? compat_lstat(path, out) : stat(path, out);
+}
+
+int compat_fstatfs(int fd, void *out) __asm__("fstatfs@FBSD_1.0");
+int compat_fstatfs(int fd, void *out) {
+    (void)fd, (void)out;
+    return unsupported();
+}
+int compat_mknodat(int directory, const char *path, unsigned mode, uint64_t device) __asm__("mknodat@FBSD_1.1");
+int compat_mknodat(int directory, const char *path, unsigned mode, uint64_t device) {
+    (void)directory, (void)path, (void)mode, (void)device;
+    return unsupported();
+}
+int getpeereid(int socket, unsigned *user, unsigned *group);
+int getpeereid(int socket, unsigned *user, unsigned *group) {
+    (void)socket, (void)user, (void)group;
+    return unsupported();
+}
+int procctl(int id_type, long id, int command, void *data);
+int procctl(int id_type, long id, int command, void *data) {
+    (void)id_type, (void)id, (void)command, (void)data;
+    return unsupported();
+}
+
+/* `uname`: five names, `size` bytes each. */
+int __xuname(int size, void *out);
+int __xuname(int size, void *out) {
+    static const char *const names[5] = {"FreeBSD", "ps4", "9.0", "PlayStation 4", "amd64"};
+    if (size <= 0) return unsupported();
+    char *field = out;
+    for (int i = 0; i < 5; i++, field += size) {
+        int length = 0;
+        while (names[i][length] && length < size - 1) field[length] = names[i][length], length++;
+        field[length] = 0;
+    }
+    return 0;
+}

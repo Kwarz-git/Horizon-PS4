@@ -1,0 +1,17 @@
+diff --git a/crates/horizon-game/build.rs b/crates/horizon-game/build.rs
+index a809ee5f..c8d1fabe 100644
+--- a/crates/horizon-game/build.rs
++++ b/crates/horizon-game/build.rs
+@@ -3,6 +3,12 @@
+ #[path = "../../packaging/windows/exe.rs"]
+ mod windows_exe;
+ 
++include!("../../../../mesa/link.rs");
++
+ fn main() {
+     windows_exe::resources("horizon-client");
++    // The PS4: the Vulkan driver and its screen are part of the program.
++    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("scei") {
++        build_presenter(&link_radv());
++    }
+ }
