@@ -60,12 +60,13 @@ fixed block of at most 2 GiB, to be sized again once the GPU driver is in.
 
 ```bash
 ./horizon/fetch.sh
-OPENORBIS=... CARGO_COMMAND=check CARGO_ARGS="-p horizon-client --no-default-features --features horizon-extras,system-allocator" ./build.sh horizon/work
+OPENORBIS=... MESA_BUILD=... ./horizon/package.sh    # horizon/work/out/*.pkg
 ```
 
-It type-checks for the PS4 target with sound and controllers left out (their Linux libraries do not
-exist there). It has **not been built, linked or run**. Its window layer, `winit`, is compiled as for
-FreeBSD (X11 and Wayland), which the console does not have.
+Sound and controllers are left out. The program writes its output and any crash to
+`/data/horizon_client.txt`. In the shadPS4 emulator it starts, finds no prepared game files and
+stops when creating its window: `winit` is built as for FreeBSD (X11, Wayland), which the console
+does not have. Not yet run on a console.
 
 ## wgpu
 
