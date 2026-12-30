@@ -53,6 +53,8 @@ pkg-config = 'pkg-config'
 
 [properties]
 needs_exe_wrapper = true
+# Exported by a system library, so meson's link test finds it, but declared by no header.
+has_function_qsort_s = false
 pkg_config_libdir = '$work/pkgconfig'
 
 [built-in options]

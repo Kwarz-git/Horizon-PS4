@@ -53,3 +53,14 @@ fixed block of at most 2 GiB, to be sized again once the GPU driver is in.
 `third_party/dlmalloc` is Doug Lea's allocator (MIT-0). The FreeBSD-versus-musl pitfalls were
 documented by [ps4-kit](https://github.com/iHaiDeeZ/ps4-kit) (MIT), and the link and package
 recipe follows OpenOrbis' samples.
+
+## Vulkan driver
+
+`mesa/build-mesa.sh` builds RADV for the console as static libraries, from Mesa 26.0.8 and
+[ps4-kit](https://github.com/iHaiDeeZ/ps4-kit)'s PS4 patches:
+
+```bash
+OPENORBIS=/path/to/OpenOrbis/PS4Toolchain ./mesa/build-mesa.sh
+```
+
+It only compiles so far: nothing links against it yet, and it has never run.
