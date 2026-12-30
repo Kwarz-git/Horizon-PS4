@@ -64,7 +64,7 @@ overlay=()
 if [ -n "${MESA_BUILD:-}" ] && [ -d "$MESA_BUILD/../sysroot/libc-overlay" ]; then
     overlay=(-isystem "$MESA_BUILD/../sysroot/libc-overlay")
 fi
-export CFLAGS_x86_64_scei_ps4="--target=x86_64-pc-freebsd12-elf -march=btver2 -funwind-tables -D__PS4__ -D__OPENORBIS__ -D_BSD_SOURCE -D__BSD_VISIBLE -isysroot $OPENORBIS ${overlay[*]} -isystem $OPENORBIS/include"
+export CFLAGS_x86_64_scei_ps4="--target=x86_64-pc-freebsd12-elf -include $here/shim/missing.h -march=btver2 -funwind-tables -D__PS4__ -D__OPENORBIS__ -D_BSD_SOURCE -D__BSD_VISIBLE -isysroot $OPENORBIS ${overlay[*]} -isystem $OPENORBIS/include"
 export CXXFLAGS_x86_64_scei_ps4="-nostdinc++ -isystem $OPENORBIS/include/c++/v1 $CFLAGS_x86_64_scei_ps4"
 export RUSTC_BOOTSTRAP=1 __CARGO_TESTS_ONLY_SRC_ROOT="$src/library"
 
