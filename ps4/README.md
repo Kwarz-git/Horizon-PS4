@@ -18,7 +18,8 @@ distribution, put a copy of it in `LD_LIBRARY_PATH`.
 
 ## Test on a console
 
-1. Install the `.pkg` and start it. The screen stays black: this program draws nothing.
+1. Install the `.pkg` and start it. The screen stays black; notifications name each check and
+   give the total.
 2. After about ten seconds, fetch `/data/horizon_std_probe.txt` over FTP.
 3. Close the application.
 

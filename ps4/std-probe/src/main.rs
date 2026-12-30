@@ -1,5 +1,6 @@
 //! Runs the parts of `std` the game depends on and records each result in
-//! `/data/horizon_std_probe.txt`, one line at a time so a crash shows where.
+//! `/data/horizon_std_probe.txt`, one line at a time so a crash shows where. A notification
+//! on screen says when it starts and what failed.
 #![no_main]
 
 use std::collections::HashMap;
@@ -18,11 +19,35 @@ fn report(line: &str) {
     }
 }
 
-fn check(name: &str, test: fn() -> Result<String, String>) {
+/// Shows a system notification: the one way to say something without drawing.
+fn notify(text: &str) {
+    // OrbisNotificationRequest: eleven integers, a flag, then the message at byte 45.
+    const SIZE: usize = 0xC30;
+    const MESSAGE: std::ops::Range<usize> = 45..45 + 1023;
+    #[link(name = "kernel")]
+    unsafe extern "C" {
+        fn sceKernelSendNotificationRequest(device: i32, request: *const u8, size: usize, blocking: i32) -> i32;
+    }
+    let mut request = [0u8; SIZE];
+    request[16..20].copy_from_slice(&(-1i32).to_ne_bytes()); // targetId: whoever is there
+    let length = text.len().min(MESSAGE.len());
+    request[MESSAGE.start..MESSAGE.start + length].copy_from_slice(&text.as_bytes()[..length]);
+    // SAFETY: the request is a whole, zero-terminated structure that outlives the call.
+    unsafe { sceKernelSendNotificationRequest(0, request.as_ptr(), SIZE, 0) };
+}
+
+fn check(name: &str, test: fn() -> Result<String, String>) -> bool {
     report(&format!("run  {name}"));
     match test() {
-        Ok(detail) => report(&format!("ok   {name}: {detail}")),
-        Err(error) => report(&format!("FAIL {name}: {error}")),
+        Ok(detail) => {
+            report(&format!("ok   {name}: {detail}"));
+            true
+        }
+        Err(error) => {
+            report(&format!("FAIL {name}: {error}"));
+            notify(&format!("Horizon : {name} a echoue : {error}"));
+            false
+        }
     }
 }
 
@@ -121,14 +146,30 @@ fn network() -> Result<String, String> {
 #[unsafe(no_mangle)]
 extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
     let _ = fs::remove_file(REPORT);
+    notify("Horizon : test en cours...");
     report("Horizon PS4 std probe");
-    check("errors", errors);
-    check("memory", memory);
-    check("threads", threads);
-    check("time", time);
-    check("files", files);
-    check("hashing", hashing);
-    check("network", network);
+    let tests: [(&str, fn() -> Result<String, String>); 7] = [
+        ("errors", errors),
+        ("memory", memory),
+        ("threads", threads),
+        ("time", time),
+        ("files", files),
+        ("hashing", hashing),
+        ("network", network),
+    ];
+    let mut passed = 0;
+    for (name, test) in tests {
+        // Said before running, so that a crash shows which test it was.
+        notify(&format!("Horizon : test {name}"));
+        std::thread::sleep(Duration::from_secs(1));
+        passed += usize::from(check(name, test));
+    }
+    let written = fs::metadata(REPORT).is_ok();
+    notify(&format!(
+        "Horizon : {passed}/{} tests OK{}",
+        tests.len(),
+        if written { "" } else { " (rapport non ecrit)" }
+    ));
     report("done");
     loop {
         std::thread::sleep(Duration::from_secs(1));
