@@ -56,6 +56,17 @@ Limits of the emulator run: `poll`, `getsockname` and
 Known gaps: host name resolution (OpenOrbis' `getaddrinfo` uses Linux layouts); the heap is one
 fixed block of at most 2 GiB, to be sized again once the GPU driver is in.
 
+## Horizon's client
+
+```bash
+./horizon/fetch.sh
+OPENORBIS=... CARGO_COMMAND=check CARGO_ARGS="-p horizon-client --no-default-features --features horizon-extras,system-allocator" ./build.sh horizon/work
+```
+
+It type-checks for the PS4 target with sound and controllers left out (their Linux libraries do not
+exist there). It has **not been built, linked or run**. Its window layer, `winit`, is compiled as for
+FreeBSD (X11 and Wayland), which the console does not have.
+
 ## wgpu
 
 ```bash
