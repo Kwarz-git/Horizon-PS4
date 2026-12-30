@@ -27,6 +27,9 @@ if [ "$(git -C "$work/mesa" rev-parse HEAD)" = "$MESA_COMMIT" ]; then
         am -q "$work"/ps4-kit/gpu/mesa-patches/*.patch
 fi
 
+# The patches log under another port's folder.
+grep -rl '/data/Crema/gpu' "$work/mesa/src" | xargs -r sed -i 's#/data/Crema/gpu#/data/horizon_gpu#g'
+
 export CLANG_VER=18 PSB="$work" PS4_SYSROOT="$work/sysroot" PS4_KIT="$work/ps4-kit"
 bash "$work/ps4-kit/toolchain/prepare-sysroot.sh" > "$work/sysroot.log" 2>&1 ||
     { tail -20 "$work/sysroot.log"; exit 1; }
@@ -76,7 +79,7 @@ if [ ! -f "$work/build/build.ninja" ]; then
         -Dgallium-drivers= -Dplatforms= -Dllvm=disabled -Damd-use-llvm=false -Dopengl=false \
         -Dgles1=disabled -Dgles2=disabled -Dglx=disabled -Degl=disabled -Dgbm=disabled \
         -Dzstd=disabled -Dexpat=disabled -Dxmlconfig=disabled -Dvalgrind=disabled \
-        -Dlibunwind=disabled -Dlmsensors=disabled -Dbuild-tests=false -Dshader-cache=enabled \
+        -Dlibunwind=disabled -Dlmsensors=disabled -Dbuild-tests=false -Dshader-cache=disabled -Dzlib=disabled \
         -Dvulkan-layers= -Dtools= -Dvideo-codecs= -Dspirv-tools=disabled -Dperfetto=false \
         -Dselinux=false -Dradv-build-id="$(cat "$PS4_KIT"/gpu/mesa-patches/*.patch | sha1sum | cut -c1-40)" \
         > "$work/setup.log" || { tail -30 "$work/setup.log"; exit 1; }

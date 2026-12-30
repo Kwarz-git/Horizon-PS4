@@ -158,3 +158,9 @@ char *strerror(int error) {
     strerror_r(error, text, sizeof text);
     return text;
 }
+
+/* libc functions call this hidden name, with Linux clock numbers. */
+int clock_gettime(int clock, void *out);
+int __clock_gettime(int clock, void *out) {
+    return clock_gettime(clock == 1 /* Linux CLOCK_MONOTONIC */ ? 4 /* FreeBSD's */ : clock, out);
+}

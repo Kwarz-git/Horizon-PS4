@@ -71,4 +71,13 @@ recipe follows OpenOrbis' samples.
 OPENORBIS=/path/to/OpenOrbis/PS4Toolchain ./mesa/build-mesa.sh
 ```
 
-It only compiles so far: nothing links against it yet, and it has never run.
+## First triangle
+
+```bash
+OPENORBIS=... MESA_BUILD=$PWD/mesa/work/build ./package.sh gpu-probe HRZN00002 "Horizon GPU probe"
+```
+
+The program shows a plain dark blue screen (VideoOut alone), then draws a triangle with Vulkan and
+shows it. It writes `/data/horizon_gpu_probe.txt`; the driver writes
+`/data/horizon_gpu/radv-ps4.log`. In shadPS4 the screen and the Vulkan instance work, then the driver
+cannot resolve libSceGnmDriver's functions, an emulator limit. **Not yet run on a console.**
