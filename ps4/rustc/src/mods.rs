@@ -35,10 +35,17 @@ fn find(folder: &Path, depth: u32, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
-    for path in entries.flatten().map(|entry| entry.path()) {
-        if installed && path.extension().is_some_and(|e| e == "hmod") {
-            found.push(path);
-        } else if !installed && depth < 5 && path.is_dir() {
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if installed {
+            if path.extension().is_some_and(|e| e == "hmod") {
+                found.push(path);
+            }
+        // Not into the game's thousands of files, nor the compiler's own.
+        } else if depth < 10
+            && entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && !["assets", "libraries", "modkit", "saves", "logs"].iter().any(|skip| entry.file_name() == *skip)
+        {
             find(&path, depth + 1, found);
         }
     }
