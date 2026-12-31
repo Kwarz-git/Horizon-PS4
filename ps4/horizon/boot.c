@@ -680,3 +680,12 @@ int __wrap___libc_start_main(int (*entry)(int, char **, char **), int argc, char
     (void)argv;
     return __real___libc_start_main(entry, 0, empty, init, fini, ldso);
 }
+
+/* The console starts no programs for another one. The launcher asks its desktop for a few (the
+ * theme, the installed browsers): refused, where musl's Linux way of starting one crashed. */
+int __wrap_posix_spawn(void) { return 78; /* ENOSYS */ }
+int __wrap_posix_spawnp(void) { return 78; }
+int __wrap_fork(void) {
+    *__error() = 78;
+    return -1;
+}

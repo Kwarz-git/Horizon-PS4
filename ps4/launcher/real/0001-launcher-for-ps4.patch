@@ -2658,11 +2658,76 @@ index a2f2e93d..f75a21cd 100644
      if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
          && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
      {
+diff --git a/launcher/src/account.rs b/launcher/src/account.rs
+index 09fed8e5..78477947 100644
+--- a/launcher/src/account.rs
++++ b/launcher/src/account.rs
+@@ -25,6 +25,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+ /// The service name for credentials in the system keychain.
+ pub const SERVICE: &str = "dev.playhorizon.launcher";
+ const SCOPE: &str = "XboxLive.signin offline_access";
++#[cfg(target_vendor = "scei")]
++pub const NOT_CONFIGURED: &str = "Sign in on your PC, then send your session to the console with ps4-session.py.";
++#[cfg(not(target_vendor = "scei"))]
+ pub const NOT_CONFIGURED: &str = "This build of the launcher has no Microsoft sign-in (HORIZON_MSA_CLIENT_ID), so it can't start the game.";
+ /// What every Play says while no account in the launcher owns the game.
+ pub const NEEDS_OWNER: &str =
+diff --git a/launcher/src/blocks_play.rs b/launcher/src/blocks_play.rs
+index a1371729..d3cbf2ac 100644
+--- a/launcher/src/blocks_play.rs
++++ b/launcher/src/blocks_play.rs
+@@ -64,6 +64,24 @@ impl Launcher {
+                     }),
+                 ),
+             );
++            // The console's version is part of the package: only Play.
++            #[cfg(target_vendor = "scei")]
++            let (failed, waiting, actions) = {
++                let _ = (failed, waiting, actions);
++                let play = button("console-play", "Play", Kind::Primary, &t).on_click(cx.listener(
++                    |this, _: &ClickEvent, _, cx| {
++                        this.play();
++                        cx.notify();
++                    },
++                ));
++                (
++                    None::<(String, String, Option<String>)>,
++                    self.client_error
++                        .clone()
++                        .map_or_else(|| "Horizon for PS4".to_string(), |e| e.to_string()),
++                    div().flex().gap(px(8.)).child(play),
++                )
++            };
+             // A failure is a card: what happened as its title, the plain reason, the actions.
+             let middle = match &failed {
+                 Some((what, why, _)) => div().pt(px(24.)).child(
+diff --git a/launcher/src/launcher_messages.rs b/launcher/src/launcher_messages.rs
+index 2a5e70f3..1982b6f0 100644
+--- a/launcher/src/launcher_messages.rs
++++ b/launcher/src/launcher_messages.rs
+@@ -115,7 +115,7 @@ impl Launcher {
+                     self.refresh_installed();
+                 }
+                 Msg::Keychain(said) => self.keychain = said,
+-                Msg::Owner(owns) => self.owner = Some(owns),
++                Msg::Owner(owns) => self.owner = Some(owns || cfg!(target_vendor = "scei") && console_session()),
+                 Msg::AccountHead(uuid, url, face, failed) => {
+                     self.profile_heads.loaded(&uuid, &url, face, failed)
+                 }
+@@ -155,7 +155,7 @@ impl Launcher {
+                             self.auth_status.remove(&uuid);
+                             #[cfg(target_os = "linux")]
+                             self.clear_storage_note(&uuid);
+-                            self.owner = Some(owns);
++                            self.owner = Some(owns || cfg!(target_vendor = "scei") && console_session());
+                             self.keychain = account::no_keychain(&self.accounts.accounts);
+                         }
+                         Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
 diff --git a/launcher/src/launcher_play.rs b/launcher/src/launcher_play.rs
-index 93ffe3c8..07dfd2b9 100644
+index 93ffe3c8..43b099d7 100644
 --- a/launcher/src/launcher_play.rs
 +++ b/launcher/src/launcher_play.rs
-@@ -524,6 +524,16 @@ impl Launcher {
+@@ -524,6 +524,20 @@ impl Launcher {
      }
  
      pub(crate) fn play(&mut self) {
@@ -2670,6 +2735,10 @@ index 93ffe3c8..07dfd2b9 100644
 +        // the launcher with it.
 +        #[cfg(target_vendor = "scei")]
 +        {
++            if !console_session() {
++                self.client_error = Some(tr(account::NOT_CONFIGURED).into());
++                return;
++            }
 +            let code = gpui_platform::start_game();
 +            if code != 0 {
 +                self.client_error = Some(format!("The console did not start the game: {code:#x}").into());
@@ -2679,6 +2748,34 @@ index 93ffe3c8..07dfd2b9 100644
          if self.pending_build_import.is_some() {
              return;
          }
+diff --git a/launcher/src/launcher_setup.rs b/launcher/src/launcher_setup.rs
+index f66a2cbb..8db0e23c 100644
+--- a/launcher/src/launcher_setup.rs
++++ b/launcher/src/launcher_setup.rs
+@@ -313,7 +313,7 @@ impl Launcher {
+             sign_in: None,
+             sign_in_state: None,
+             keychain: None,
+-            owner: None,
++            owner: cfg!(target_vendor = "scei").then(console_session),
+             owner_screen_open: false,
+             starting_client: None,
+             starting_instance: None,
+@@ -852,6 +852,14 @@ impl Launcher {
+     }
+ 
+     pub(crate) fn fetch_releases(&mut self) {
++        // Desktop releases do not run on the console.
++        if cfg!(target_vendor = "scei") {
++            self.releases = Load::Failed(
++                "On PS4, Horizon is built into this app. Other versions can't be installed yet."
++                    .into(),
++            );
++            return;
++        }
+         self.releases = Load::Loading;
+         self.notes.clear();
+         let tx = self.tx.clone();
 diff --git a/launcher/src/proxy.rs b/launcher/src/proxy.rs
 index 3eff0b59..fb08aece 100644
 --- a/launcher/src/proxy.rs
@@ -2701,3 +2798,30 @@ index 3eff0b59..fb08aece 100644
              ))
              .with_safe_default_protocol_versions()
              .unwrap()
+diff --git a/launcher/src/widgets.rs b/launcher/src/widgets.rs
+index 823f8410..4c91aabb 100644
+--- a/launcher/src/widgets.rs
++++ b/launcher/src/widgets.rs
+@@ -745,6 +745,9 @@ pub(crate) fn sign_in_change(
+ 
+ /// `owner`: whether an account here owns the game, by the keychain (`Launcher::owner`).
+ pub(crate) fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> PlayPress {
++    // The console's package carries its one version: nothing to prepare, only ownership to show.
++    #[cfg(target_vendor = "scei")]
++    let prepared = prepared || owner != Some(false);
+     match (prepared, owner) {
+         _ if busy => PlayPress::Nothing,
+         (true, _) => PlayPress::Play,
+@@ -753,6 +756,12 @@ pub(crate) fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> Pla
+     }
+ }
+ 
++/// On the console, who owns the game is shown by the session the player sent from a PC
++/// launcher signed in to their account (ps4/tools/ps4-session.py).
++pub(crate) fn console_session() -> bool {
++    std::path::Path::new("/data/horizon/ps4-session.json").is_file()
++}
++
+ /// What Play's button says for `press`, so its label is what a click does: "Prepare & play"
+ /// when it prepares first, "Sign in to play" when no account here owns the game (it does
+ /// nothing then), "Play" otherwise (dimmed while the keychain is still being read).
