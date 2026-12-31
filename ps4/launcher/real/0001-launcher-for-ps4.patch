@@ -2658,6 +2658,27 @@ index a2f2e93d..f75a21cd 100644
      if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
          && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
      {
+diff --git a/launcher/src/launcher_play.rs b/launcher/src/launcher_play.rs
+index 93ffe3c8..07dfd2b9 100644
+--- a/launcher/src/launcher_play.rs
++++ b/launcher/src/launcher_play.rs
+@@ -524,6 +524,16 @@ impl Launcher {
+     }
+ 
+     pub(crate) fn play(&mut self) {
++        // The console runs one program at a time: the package carries the game, and Play replaces
++        // the launcher with it.
++        #[cfg(target_vendor = "scei")]
++        {
++            let code = gpui_platform::start_game();
++            if code != 0 {
++                self.client_error = Some(format!("The console did not start the game: {code:#x}").into());
++            }
++            return;
++        }
+         if self.pending_build_import.is_some() {
+             return;
+         }
 diff --git a/launcher/src/proxy.rs b/launcher/src/proxy.rs
 index 3eff0b59..fb08aece 100644
 --- a/launcher/src/proxy.rs

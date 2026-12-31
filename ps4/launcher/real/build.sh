@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds Horizon's desktop launcher for the PS4, packaged with the game, as
 # ../../horizon/work/launcher/out/*.pkg. Needs ../../horizon/fetch.sh and package.sh run first,
-# OPENORBIS and MESA_BUILD. Experimental: its Play button does not start the game yet.
+# OPENORBIS and MESA_BUILD. Experimental: only Play is adapted to the console.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 ps4="$here/../.."
