@@ -7,6 +7,8 @@ edition = "2024"
 
 [dependencies]
 hps4-link = { path = "link" }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+toml = "0.8"
 rustc_metadata = { path = "compiler/rustc_metadata" }
 rustc_proc_macro = { path = "compiler/rustc_proc_macro" }
 horizon_mod_api_macros = { path = "macros" }

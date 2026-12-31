@@ -1,0 +1,238 @@
+//! Makes the loadable file of each Rust mod the launcher installed: what `ps4/horizon/mods.py`
+//! and the game's build do on a PC.
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+pub const KIT: &str = "/data/horizon/modkit";
+/// Where the game looks for mod files (loader.rs).
+const OUT: &str = "/data/horizon/native-mods";
+/// The launcher's folders of installed mods are named so, one per instance.
+const INSTALLED: &str = "horizon-native-mods";
+
+/// Makes every installed mod that has no file for this build of the game. `compile` runs the
+/// compiler and says whether it succeeded.
+pub fn make_all(compile: &mut dyn FnMut(&[String]) -> bool) {
+    let mut found = Vec::new();
+    find(Path::new("/data/horizon"), 0, &mut found);
+    found.sort();
+    eprintln!("{} installed mod(s)", found.len());
+    for package in found {
+        let shown = package.display().to_string();
+        let began = std::time::Instant::now();
+        match make(&package, compile) {
+            Ok(said) => eprintln!("{shown}: {said} ({:.1} s)", began.elapsed().as_secs_f32()),
+            Err(why) => eprintln!("{shown}: NOT MADE: {why}"),
+        }
+    }
+}
+
+fn find(folder: &Path, depth: u32, found: &mut Vec<PathBuf>) {
+    let installed = folder.file_name().is_some_and(|name| name == INSTALLED);
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if installed && path.extension().is_some_and(|e| e == "hmod") {
+            found.push(path);
+        } else if !installed && depth < 5 && path.is_dir() {
+            find(&path, depth + 1, found);
+        }
+    }
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn text(path: &Path) -> Result<String, String> {
+    String::from_utf8(read(path)?).map_err(|_| format!("{}: not text", path.display()))
+}
+
+fn write(path: &Path, data: &[u8]) -> Result<(), String> {
+    let fail = |e| format!("{}: {e}", path.display());
+    std::fs::create_dir_all(path.parent().unwrap_or(Path::new("/"))).map_err(fail)?;
+    std::fs::write(path, data).map_err(fail)
+}
+
+/// The sources of a package, unpacked into `to`; whether it also carries assets or data.
+fn unpack(package: &[u8], to: &Path) -> Result<bool, String> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(package)).map_err(|e| e.to_string())?;
+    let mut content = false;
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).map_err(|e| e.to_string())?;
+        // A name that stays inside the folder.
+        let Some(name) = file.enclosed_name() else {
+            return Err("a file of the package points outside it".into());
+        };
+        content |= name.starts_with("assets") || name.starts_with("data");
+        if file.is_dir() {
+            continue;
+        }
+        let mut data = Vec::new();
+        file.read_to_end(&mut data).map_err(|e| e.to_string())?;
+        write(&to.join(name), &data)?;
+    }
+    Ok(content)
+}
+
+fn word<'a>(table: &'a toml::Table, key: &str) -> Option<&'a str> {
+    table.get(key).and_then(toml::Value::as_str)
+}
+
+fn make(package: &Path, compile: &mut dyn FnMut(&[String]) -> bool) -> Result<String, String> {
+    let kit = Path::new(KIT);
+    let data = read(package)?;
+    let token = text(&kit.join("token"))?;
+    let token = token.trim();
+
+    let source = kit.join("mod");
+    let _ = std::fs::remove_dir_all(&source);
+    let content = unpack(&data, &source)?;
+    let manifest = text(&source.join("horizon-mod.toml"))?;
+    let parsed: toml::Table = manifest.parse().map_err(|e| format!("horizon-mod.toml: {e}"))?;
+    let id = word(&parsed, "id").filter(|id| {
+        !id.is_empty() && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+    });
+    let id = id.ok_or("horizon-mod.toml has no usable id")?.to_owned();
+    let version = word(&parsed, "version").unwrap_or_default().to_owned();
+
+    // A file made from this package for this build is kept.
+    let out = Path::new(OUT).join(format!("{id}.hps4"));
+    let note = Path::new(OUT).join(format!("{id}.from"));
+    let from = format!("{token} {} {version}", data.len());
+    if out.is_file() && std::fs::read_to_string(&note).ok().as_deref() == Some(&from) {
+        return Ok("already made".into());
+    }
+    let _ = std::fs::remove_file(&out);
+
+    let native = parsed.get("native").and_then(toml::Value::as_table);
+    if native.is_some_and(|n| ["mixin", "bridge", "state", "loop", "module"].iter().any(|k| n.contains_key(*k))) {
+        return Err("it changes the game's own code, which the console cannot do yet".into());
+    }
+    if content {
+        return Err("it carries textures or data, which the console cannot pack yet".into());
+    }
+
+    let cargo: toml::Table = text(&source.join("Cargo.toml"))?.parse().map_err(|e| format!("Cargo.toml: {e}"))?;
+    let section = |name: &str| cargo.get(name).and_then(toml::Value::as_table);
+    let package_table = section("package").ok_or("Cargo.toml has no [package]")?;
+    let package_name = word(package_table, "name").ok_or("Cargo.toml names no package")?;
+    let name = section("lib").and_then(|l| word(l, "name")).map_or_else(|| package_name.replace('-', "_"), str::to_owned);
+    let edition = word(package_table, "edition").unwrap_or("2024");
+
+    let libraries: HashMap<String, String> = text(&kit.join("deps.txt"))?
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(n, f)| (n.to_owned(), f.to_owned()))
+        .collect();
+    let library = |name: &str| {
+        libraries.get(name).map(|file| format!("{name}={KIT}/deps/{file}")).ok_or(format!("it needs the library `{name}`"))
+    };
+    let mut externs = Vec::new();
+    for key in section("dependencies").into_iter().flat_map(|d| d.keys()) {
+        let key = key.replace('-', "_");
+        externs.push(library(if key == "horizon_mod_api" { "mod_api" } else { &key })?);
+    }
+
+    // What Cargo tells a crate about itself.
+    for (variable, value) in [("CARGO_PKG_VERSION", version.as_str()), ("CARGO_PKG_NAME", package_name)] {
+        // SAFETY: the compiler's threads of the mod before have ended.
+        unsafe { std::env::set_var(variable, value) };
+    }
+    unsafe { std::env::set_var("CARGO_MANIFEST_DIR", &source) };
+
+    let work = kit.join("work");
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let work = work.display().to_string();
+    let source = source.display().to_string();
+    let command = |file: String, name: &str, edition: &str, emit: String, externs: &[String]| {
+        let mut args: Vec<String> = [
+            "rustc", &file, "--crate-name", name, "--edition", edition, "--crate-type", "rlib", "--target",
+            &format!("{KIT}/x86_64-scei-freebsd.json"), "-Zunstable-options", "--sysroot", &format!("{KIT}/sysroot"),
+            "-L", &format!("dependency={KIT}/deps"), "-Cpanic=abort", "-Copt-level=2", "-Crelocation-model=pic",
+            "-Ccodegen-units=1", "--cap-lints", "allow", "--out-dir", &work, &format!("-Ztemps-dir={work}/temps"),
+            &format!("--emit={emit}"),
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        for e in externs {
+            args.extend(["--extern".to_owned(), e.clone()]);
+        }
+        args
+    };
+
+    let object = format!("{work}/mod.o");
+    let metadata = format!("{work}/lib{name}.rmeta");
+    let first = command(format!("{source}/src/lib.rs"), &name, edition, format!("obj={object},metadata={metadata}"), &externs);
+    if !compile(&first) {
+        return Err("the compiler refused it (see above)".into());
+    }
+
+    // The function the game calls: a crate of its own.
+    let entry = format!("horizon_ps4_mod_{}", id.replace('-', "_"));
+    let side = match word(&parsed, "side").unwrap_or("client") {
+        "both" => "Both",
+        "server" => "Server",
+        _ => "Client",
+    };
+    let (built, start, legacy) = if text(Path::new(&format!("{source}/src/lib.rs")))?.contains("pub const BUILT:") {
+        (format!("{name}::BUILT"), format!("{name}::entry"), format!("{name}::settings::legacy_preferences"))
+    } else {
+        (
+            format!("mod_api::__private::native::BuiltMod {{ id: {id:?}, version: {version:?}, side: mod_api::Side::{side} }}"),
+            format!("|| mod_api::ModEntry::new({id:?}, {name}::hooks())"),
+            "|_, _, _| {}".to_owned(),
+        )
+    };
+    // A mod of the game is listed in the Mods screen, and on: the launcher's list is what turns it off.
+    let mut listed = manifest.clone();
+    for key in ["builtin", "default_enabled"] {
+        let mut lines: Vec<String> = listed.lines().map(str::to_owned).collect();
+        let line = format!("{key} = true");
+        match lines.iter_mut().find(|l| l.split('=').next().is_some_and(|k| k.trim() == key)) {
+            Some(found) => *found = line,
+            None => lines.insert(0, line),
+        }
+        listed = lines.join("\n");
+    }
+    let shim = format!(
+        r#####"pub struct BuiltinMod {{
+    pub built: mod_api::__private::native::BuiltMod,
+    pub manifest_toml: &'static str,
+    pub entry: fn() -> mod_api::ModEntry,
+    pub legacy_preferences: fn(&str, &mut dyn FnMut(&str, bool), &mut dyn FnMut(&str, String)),
+}}
+
+#[unsafe(no_mangle)]
+pub fn {entry}() -> BuiltinMod {{
+    BuiltinMod {{ built: {built}, manifest_toml: r####"{listed}"####, entry: {start}, legacy_preferences: {legacy} }}
+}}
+"#####
+    );
+    write(Path::new(&format!("{work}/shim.rs")), shim.as_bytes())?;
+    let shim_object = format!("{work}/shim.o");
+    let second = command(
+        format!("{work}/shim.rs"),
+        &format!("shim_{}", id.replace('-', "_")),
+        "2024",
+        format!("obj={shim_object}"),
+        &[library("mod_api")?, format!("{name}={metadata}")],
+    );
+    if !compile(&second) {
+        return Err("the compiler refused its entry (see above)".into());
+    }
+
+    let game = text(&kit.join("game.syms"))?
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .filter_map(|(a, n)| Some((n.to_owned(), u64::from_str_radix(a, 16).ok()?)))
+        .collect();
+    let objects = [read(Path::new(&object))?, read(Path::new(&shim_object))?];
+    let objects: Vec<&[u8]> = objects.iter().map(Vec::as_slice).collect();
+    let file = hps4_link::link(&objects, &game, token, &entry)?;
+    write(&out, &file)?;
+    write(&note, from.as_bytes())?;
+    Ok("made".into())
+}
