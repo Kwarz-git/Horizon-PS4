@@ -27,6 +27,7 @@ unsigned int sleep(unsigned int seconds);
 int sceKernelSendNotificationRequest(int device, const void *request, size_t size, int blocking);
 int sceKernelGetModuleList(int *handles, size_t count, size_t *available);
 int sceKernelAvailableFlexibleMemorySize(size_t *size);
+void ps4_heap_usage(size_t *size, size_t *used); /* shim/heap.c */
 
 struct action {
     void (*handler)(int, const uint8_t *, const uint8_t *);
@@ -589,7 +590,10 @@ static void *heartbeat(void *unused) {
         sleep(15);
         size_t flexible = 0;
         sceKernelAvailableFlexibleMemorySize(&flexible);
-        say("boot: %d s, %zu KiB of flexible memory free", i * 15, flexible / 1024);
+        size_t heap = 0, used = 0;
+        ps4_heap_usage(&heap, &used);
+        say("boot: %d s, %zu KiB of flexible memory free, heap %zu of %zu MiB used", i * 15,
+            flexible / 1024, used >> 20, heap >> 20);
     }
     return NULL;
 }

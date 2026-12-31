@@ -14,7 +14,7 @@ void abort(void);
 #define HAVE_MORECORE 0
 #define FOOTERS 1
 #define USE_DEV_RANDOM 0
-#define NO_MALLINFO 1
+#define NO_MALLINFO 0
 #define NO_MALLOC_STATS 1
 #define LACKS_UNISTD_H 1
 #define LACKS_SYS_PARAM_H 1
@@ -42,12 +42,13 @@ int pthread_mutex_unlock(void **mutex);
 
 #define MB ((size_t)1024 * 1024)
 /* Direct memory left for the GPU driver and the system. */
-#define RESERVED (2560 * MB)
+#define RESERVED (1536 * MB)
 #define SMALLEST (256 * MB)
-#define LARGEST (2048 * MB)
+#define LARGEST (3072 * MB)
 
 static void *lock;
 static mspace space;
+static size_t taken; /* the size of the heap */
 
 static mspace create_heap(void) {
     int64_t total = (int64_t)sceKernelGetDirectMemorySize();
@@ -60,6 +61,7 @@ static mspace create_heap(void) {
     if (sceKernelAllocateDirectMemory(0, total, wanted, 2 * MB, 0 /* write-back */, &physical) != 0) return 0;
     void *address = 0;
     if (sceKernelMapDirectMemory(&address, wanted, 0x3 /* CPU read and write */, 0, physical, 2 * MB) != 0) return 0;
+    taken = wanted;
     return create_mspace_with_base(address, wanted, 0);
 }
 
@@ -74,6 +76,14 @@ static void leave(void) { pthread_mutex_unlock(&lock); }
 static void *failed(void) {
     *__error() = ENOMEM;
     return 0;
+}
+
+/* For the report (boot.c): the heap's size and how much of it is in use. */
+void ps4_heap_usage(size_t *size, size_t *used) {
+    mspace heap = enter();
+    *size = taken;
+    *used = heap ? mspace_mallinfo(heap).uordblks : 0;
+    leave();
 }
 
 void *memalign(size_t alignment, size_t size) {
