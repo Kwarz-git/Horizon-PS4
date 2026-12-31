@@ -2767,6 +2767,49 @@ index 09fed8e5..85e488fd 100644
              set(SignInState::Done(result));
          });
          Self { state, cancel }
+diff --git a/launcher/src/backend.rs b/launcher/src/backend.rs
+index af1b7f5c..127fe5b1 100644
+--- a/launcher/src/backend.rs
++++ b/launcher/src/backend.rs
+@@ -1159,6 +1159,19 @@ pub fn version_gone(name: &str) -> String {
+     )
+ }
+ 
++/// The console's package carries one game: listed as installed, so the launcher shows everything
++/// it shows for a version.
++#[cfg(target_vendor = "scei")]
++pub fn register_console_game() {
++    let dir = version_dir(horizon_platform::version::VANILLA_VERSION);
++    let mark = dir.join(COMPLETE);
++    if !mark.exists() {
++        if let Err(e) = fs::create_dir_all(&dir).and_then(|()| fs::write(&mark, "")) {
++            eprintln!("launcher: can't list the game: {e}");
++        }
++    }
++}
++
+ /// Installed versions, newest tag first.
+ pub fn installed() -> Vec<String> {
+     installed_in(&versions_dir())
+@@ -1610,6 +1623,9 @@ fn cached_prepared(
+ /// shows): an answer stands for [`PREPARED_TTL`], so a frame does no file reads. Anything that
+ /// must not act on a stale answer (starting the game or a server) calls [`check_prepared`].
+ pub fn is_prepared(tag: &str) -> bool {
++    if cfg!(target_vendor = "scei") {
++        return true;
++    }
+     cached_prepared(
+         &PREPARED,
+         &version_dir(tag),
+@@ -2258,7 +2274,7 @@ fn readers() -> usize {
+ /// game reads a snapshot that is still valid for its build and sources and writes only the others,
+ /// so an install that changed nothing they depend on costs a load and no more.
+ fn prepare_game_caches(tag: &str) -> std::io::Result<()> {
+-    if !prepared_at(&resources(tag)) {
++    if cfg!(target_vendor = "scei") || !prepared_at(&resources(tag)) {
+         return Ok(());
+     }
+     let status = client_command(tag)
 diff --git a/launcher/src/blocks_play.rs b/launcher/src/blocks_play.rs
 index a1371729..d3cbf2ac 100644
 --- a/launcher/src/blocks_play.rs
