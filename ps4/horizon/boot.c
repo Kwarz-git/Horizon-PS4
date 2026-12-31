@@ -643,6 +643,10 @@ int unlink(const char *path);
 int rename(const char *from, const char *to);
 #include "files.h"
 
+#ifdef IS_LAUNCHER
+#include "exectest.h"
+#endif
+
 int __wrap_main(int argc, char **argv) {
     /* Every start of a program writes a new report: the one before stays beside it. */
     rename(REPORT, REPORT ".old");
@@ -676,6 +680,9 @@ int __wrap_main(int argc, char **argv) {
     say("boot: built " __DATE__ " " __TIME__);
     say("boot: network library 0x%x", sceNetInit());
     check_timeouts();
+#ifdef IS_LAUNCHER
+    exec_test();
+#endif
     void *beating;
     scePthreadCreate(&beating, NULL, heartbeat, NULL, "heartbeat");
     game.argc = argc, game.argv = argv;
