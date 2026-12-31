@@ -141,7 +141,9 @@ pub fn link(objects: &[&[u8]], game: &HashMap<String, u64>, token: &str, entry: 
         return Err("the game's mark is not 32 characters".into());
     }
     let mut objects = objects.iter().map(|d| read(d)).collect::<Result<Vec<_>>>()?;
-    let mut segments = [5, 4, 6].map(|protection| Segment { protection, data: Vec::new(), zeroes: 0 });
+    // The console's protection bits: 1 read, 2 write, 4 execute. It forbids reading what is only
+    // executable, which an emulator does not.
+    let mut segments = [5, 1, 3].map(|protection| Segment { protection, data: Vec::new(), zeroes: 0 });
     const CODE: usize = 0;
     const TABLE: usize = 2;
 
