@@ -37,7 +37,7 @@ index a809ee5f..5d56accd 100644
 +    println!("cargo:rustc-link-arg=--wrap=write");
 +    println!("cargo:rustc-link-arg=--wrap=writev");
 +    println!("cargo:rustc-link-arg=--wrap=pthread_create");
-+    for name in ["realpath", "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo", "socket", "accept4", "connect", "ioctl", "fcntl", "setsockopt", "getsockopt", "getpeername", "getsockname", "poll", "send", "recv"] {
++    for name in ["realpath", "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo", "socket", "accept4", "connect", "ioctl", "fcntl", "setsockopt", "getsockopt", "getpeername", "getsockname", "poll", "send", "recv", "__libc_start_main"] {
 +        println!("cargo:rustc-link-arg=--wrap={name}");
 +    }
 +    // Optional functions the console does not have: left in the import table, they stop the

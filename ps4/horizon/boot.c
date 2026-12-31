@@ -664,3 +664,19 @@ int __wrap_dl_iterate_phdr(void *callback, void *data) {
     (void)data;
     return 0;
 }
+
+/* The SDK's crt1 takes the arguments and the environment from the stack, as Linux lays them out.
+ * A program started by sceSystemServiceLoadExec finds junk there: the game crashed reading an
+ * environment variable at address 1, in a constructor, before main. It gets empty lists instead
+ * (the console passes programs neither). */
+typedef int start_main(int (*)(int, char **, char **), int, char **, void (*)(void),
+                       void (*)(void), void (*)(void));
+start_main __real___libc_start_main;
+
+int __wrap___libc_start_main(int (*entry)(int, char **, char **), int argc, char **argv,
+                             void (*init)(void), void (*fini)(void), void (*ldso)(void)) {
+    static char *empty[8]; /* argv's end, the environment's end, the auxiliary vector's end */
+    (void)argc;
+    (void)argv;
+    return __real___libc_start_main(entry, 0, empty, init, fini, ldso);
+}
