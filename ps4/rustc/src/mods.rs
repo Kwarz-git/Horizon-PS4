@@ -20,9 +20,12 @@ pub fn make_all(compile: &mut dyn FnMut(&[String]) -> bool) {
     for package in found {
         let shown = package.display().to_string();
         let began = std::time::Instant::now();
-        match make(&package, compile) {
-            Ok(said) => eprintln!("{shown}: {said} ({:.1} s)", began.elapsed().as_secs_f32()),
-            Err(why) => eprintln!("{shown}: NOT MADE: {why}"),
+        eprintln!("{shown}: making");
+        // A fault of the compiler on one mod leaves the others.
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| make(&package, compile))) {
+            Ok(Ok(said)) => eprintln!("{shown}: {said} ({:.1} s)", began.elapsed().as_secs_f32()),
+            Ok(Err(why)) => eprintln!("{shown}: NOT MADE: {why}"),
+            Err(_) => eprintln!("{shown}: NOT MADE: the compiler failed on it (see above)"),
         }
     }
 }
