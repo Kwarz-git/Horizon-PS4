@@ -1,0 +1,30 @@
+diff --git a/crates/horizon-client/src/game/interface/pad/mod.rs b/crates/horizon-client/src/game/interface/pad/mod.rs
+index d0347150..9f10f50d 100644
+--- a/crates/horizon-client/src/game/interface/pad/mod.rs
++++ b/crates/horizon-client/src/game/interface/pad/mod.rs
+@@ -4,6 +4,7 @@
+ //! move vector and the right stick turning the view. `horizon-ctl pad`
+ //! injects a virtual pad on top of the real one.
+ use super::event_loop::EventLoopCtl;
++use super::key_codes::gameplay_has_keyboard;
+ use super::{Game, Screen};
+ use horizon_client::actions::Action;
+ use horizon_client::held::Source;
+@@ -912,6 +913,17 @@ impl Game<'_> {
+         down: bool,
+         source: Source,
+     ) -> Result<()> {
++        // PS4: mods hear a controller's presses of a mapping as they hear a keyboard's.
++        if source == Source::Pad
++            && mod_api::__private::listened(mod_api::HookId::KeyMappingPre)
++            && gameplay_has_keyboard(self.screen, self.title.is_some(), self.dialog_open())
++        {
++            let mut canceled = false;
++            self.native_key_mapping_pre(action, down, &mut canceled);
++            if canceled && down {
++                return Ok(());
++            }
++        }
+         let Some(route) = gamepad::route(action) else {
+             log::warn!("Horizon: controller action {action} has no handler");
+             return Ok(());

@@ -1,0 +1,92 @@
+diff --git a/crates/horizon-client/src/game/modding/native_config_files.rs b/crates/horizon-client/src/game/modding/native_config_files.rs
+index ac7f30bd..d650a979 100644
+--- a/crates/horizon-client/src/game/modding/native_config_files.rs
++++ b/crates/horizon-client/src/game/modding/native_config_files.rs
+@@ -1,7 +1,16 @@
+ //! One checked implementation for config, game bulk data and world bulk data.
+ use super::Game;
++#[cfg(not(target_vendor = "scei"))]
+ use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
+-use cap_std::fs::{Dir, Metadata, OpenOptions, ReadDir};
++#[cfg(target_vendor = "scei")]
++#[path = "ps4_dir.rs"]
++mod cap_std;
++#[cfg(target_vendor = "scei")]
++use self::cap_std::{FollowSymlinks, OpenOptionsFollowExt};
++#[cfg(target_vendor = "scei")]
++use self::cap_std::fs::{Dir, Metadata, OpenOptions, ReadDir};
++#[cfg(not(target_vendor = "scei"))]
++use ::cap_std::fs::{Dir, Metadata, OpenOptions, ReadDir};
+ use mod_api::{
+     CONFIG_FILE_MAX, CONFIG_LIST_MAX, ConfigEntry, ConfigEntryKind, ConfigFileError, ConfigFiles,
+     ConfigPath, ConfigStat, DATA_FILE_MAX,
+diff --git a/crates/horizon-client/src/game/modding/ps4_dir.rs b/crates/horizon-client/src/game/modding/ps4_dir.rs
+new file mode 100644
+index 00000000..9f6e08ea
+--- /dev/null
++++ b/crates/horizon-client/src/game/modding/ps4_dir.rs
+@@ -0,0 +1,64 @@
++//! PS4: the console has no `openat`, which `cap_std` is made of, and no symbolic links, which it
++//! guards against. The part of `cap_std` the config files use, over plain paths.
++use std::io;
++use std::path::{Path, PathBuf};
++
++pub fn ambient_authority() {}
++
++pub mod time {
++    pub struct SystemTime;
++    impl SystemTime {
++        pub fn from_std(time: std::time::SystemTime) -> std::time::SystemTime {
++            time
++        }
++    }
++}
++
++pub enum FollowSymlinks {
++    No,
++}
++
++pub trait OpenOptionsFollowExt {
++    fn follow(&mut self, _: FollowSymlinks) -> &mut Self {
++        self
++    }
++}
++impl OpenOptionsFollowExt for std::fs::OpenOptions {}
++
++pub mod fs {
++    use super::*;
++    pub use std::fs::{Metadata, OpenOptions, ReadDir};
++
++    pub struct Dir(PathBuf);
++
++    impl Dir {
++        pub fn open_ambient_dir(path: impl AsRef<Path>, (): ()) -> io::Result<Self> {
++            let path = path.as_ref();
++            if !std::fs::metadata(path)?.is_dir() {
++                return Err(io::ErrorKind::NotADirectory.into());
++            }
++            Ok(Self(path.to_path_buf()))
++        }
++        pub fn open_dir_nofollow(&self, name: impl AsRef<Path>) -> io::Result<Self> {
++            Self::open_ambient_dir(self.0.join(name), ())
++        }
++        pub fn create_dir(&self, name: impl AsRef<Path>) -> io::Result<()> {
++            std::fs::create_dir(self.0.join(name))
++        }
++        pub fn symlink_metadata(&self, name: impl AsRef<Path>) -> io::Result<Metadata> {
++            std::fs::symlink_metadata(self.0.join(name))
++        }
++        pub fn entries(&self) -> io::Result<ReadDir> {
++            std::fs::read_dir(&self.0)
++        }
++        pub fn open_with(&self, name: impl AsRef<Path>, options: &OpenOptions) -> io::Result<std::fs::File> {
++            options.open(self.0.join(name))
++        }
++        pub fn rename(&self, from: impl AsRef<Path>, to_dir: &Self, to: impl AsRef<Path>) -> io::Result<()> {
++            std::fs::rename(self.0.join(from), to_dir.0.join(to))
++        }
++        pub fn remove_file(&self, name: impl AsRef<Path>) -> io::Result<()> {
++            std::fs::remove_file(self.0.join(name))
++        }
++    }
++}

@@ -2657,16 +2657,23 @@ index d9a387aa..e39171a3 100644
  gpui-fast-linux = { git = "https://github.com/horizon-rust/gpui-fast.git", rev = "7d6482e88564f1feffbe600a37873a09daa716d3" }
  libmimalloc-sys = { path = "../third_party/libmimalloc-sys" }
 diff --git a/launcher/build.rs b/launcher/build.rs
-index a2f2e93d..f75a21cd 100644
+index a2f2e93d..1b2ef407 100644
 --- a/launcher/build.rs
 +++ b/launcher/build.rs
-@@ -1,7 +1,12 @@
+@@ -1,7 +1,19 @@
  //! Embeds Horizon's icon (`packaging/icons/horizon.ico`) in the Windows executables, as icon
  //! resource 1: Explorer and the task bar show it, and the window takes it as its icon. Beside it goes the version
  //! resource, whose product name and version SignPath checks before it signs (packaging/windows/README.md).
 +include!("../../../launcher/link.rs");
 +
  fn main() {
++    // The console starts no program, and asking it to ends the thread that asked: every start
++    // fails with an error instead (ps4_update.rs).
++    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("scei") {
++        for name in ["fork", "posix_spawn", "posix_spawnp"] {
++            println!("cargo:rustc-link-arg=--wrap={name}");
++        }
++    }
 +    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() == Ok("scei") {
 +        link_console(std::path::Path::new("../../.."));
 +    }
@@ -2869,10 +2876,19 @@ index 93ffe3c8..6f0e89c3 100644
              return;
          }
 diff --git a/launcher/src/launcher_setup.rs b/launcher/src/launcher_setup.rs
-index f66a2cbb..15ea19ae 100644
+index f66a2cbb..5f7db83f 100644
 --- a/launcher/src/launcher_setup.rs
 +++ b/launcher/src/launcher_setup.rs
-@@ -313,7 +313,7 @@ impl Launcher {
+@@ -121,6 +121,8 @@ impl Launcher {
+                 }
+             });
+         }
++        #[cfg(target_vendor = "scei")]
++        backend::register_console_game();
+         let installed = backend::installed();
+         let installed_minecraft = Self::installed_minecraft(&installed);
+         settings.keep_installed_selection(&installed);
+@@ -313,7 +315,7 @@ impl Launcher {
              sign_in: None,
              sign_in_state: None,
              keychain: None,
@@ -2881,7 +2897,7 @@ index f66a2cbb..15ea19ae 100644
              owner_screen_open: false,
              starting_client: None,
              starting_instance: None,
-@@ -852,6 +852,14 @@ impl Launcher {
+@@ -852,6 +854,14 @@ impl Launcher {
      }
  
      pub(crate) fn fetch_releases(&mut self) {
@@ -2969,10 +2985,10 @@ index 3eff0b59..fb08aece 100644
              .unwrap()
 diff --git a/launcher/src/ps4_update.rs b/launcher/src/ps4_update.rs
 new file mode 100644
-index 00000000..bd1c92d0
+index 00000000..d87e3193
 --- /dev/null
 +++ b/launcher/src/ps4_update.rs
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,119 @@
 +//! PS4: fetches a newer package from the port's GitHub releases.
 +//!
 +//! The console's installer can't be driven from here: the package goes to `/data/pkg`, where
@@ -3072,6 +3088,25 @@ index 00000000..bd1c92d0
 +        "Horizon update v{number} downloaded: install it with GoldHEN's Package Installer."
 +    ));
 +    Ok(())
++}
++
++/// What the linker puts in place of `fork`: no program starts on the console.
++#[unsafe(no_mangle)]
++pub extern "C" fn __wrap_fork() -> libc::pid_t {
++    // SAFETY: the calling thread's own error number.
++    unsafe { *libc::__error() = libc::ENOSYS };
++    -1
++}
++
++/// In place of `posix_spawn` and `posix_spawnp`, which return the error instead.
++#[unsafe(no_mangle)]
++pub extern "C" fn __wrap_posix_spawn() -> libc::c_int {
++    libc::ENOSYS
++}
++
++#[unsafe(no_mangle)]
++pub extern "C" fn __wrap_posix_spawnp() -> libc::c_int {
++    libc::ENOSYS
 +}
 diff --git a/launcher/src/widgets.rs b/launcher/src/widgets.rs
 index 823f8410..4c91aabb 100644
