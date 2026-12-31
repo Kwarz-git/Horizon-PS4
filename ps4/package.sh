@@ -34,6 +34,10 @@ if [ -n "${GAME:-}" ]; then
     extra=client.bin
 fi
 
+# The console gives programs no list of certificate authorities: carry Mozilla's, as the build
+# machine has it (Debian and Ubuntu: the ca-certificates package).
+awk 1 /usr/share/ca-certificates/mozilla/*.crt >"$out/cacert.pem"
+
 # Modules every package carries: they come from the SDK and are not kept in this repository.
 sample="$OPENORBIS/samples/hello_world"
 cp "$sample"/sce_module/*.prx "$out/sce_module/"
@@ -58,6 +62,6 @@ set_entry VERSION Utf8 8 1.00
 
 cd "$out"
 "$OPENORBIS/bin/linux/create-gp4" -out pkg.gp4 --content-id="$content_id" --files \
-    "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $extra $(echo sce_module/*.prx)"
+    "eboot.bin cacert.pem sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $extra $(echo sce_module/*.prx)"
 "$tool" pkg_build pkg.gp4 .
 ls -l "$out/$content_id.pkg"

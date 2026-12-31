@@ -38,6 +38,7 @@ extern "C" {
 extern "C" {
     fn scePadInit() -> i32;
     fn scePadOpen(user: i32, kind: i32, index: i32, parameters: *const u8) -> i32;
+    fn scePadGetHandle(user: i32, kind: i32, index: i32) -> i32;
     fn scePadReadState(handle: i32, data: *mut u8) -> i32;
 }
 
@@ -82,6 +83,9 @@ mod host_pad {
     pub unsafe fn scePadOpen(_: i32, _: i32, _: i32, _: *const u8) -> i32 {
         1
     }
+    pub unsafe fn scePadGetHandle(_: i32, _: i32, _: i32) -> i32 {
+        1
+    }
     pub unsafe fn scePadReadState(_: i32, data: *mut u8) -> i32 {
         let read = READS.fetch_add(1, Ordering::Relaxed);
         let buttons: u32 = match read {
@@ -123,7 +127,9 @@ impl Pad {
             sceUserServiceInitialize(std::ptr::null());
             sceUserServiceGetInitialUser(&mut user);
             scePadInit();
-            scePadOpen(user, 0, 0, std::ptr::null())
+            let opened = scePadOpen(user, 0, 0, std::ptr::null());
+            // The launcher's own controller reader may have opened it first.
+            if opened < 0 { scePadGetHandle(user, 0, 0) } else { opened }
         };
         eprintln!("launcher: controller {handle:#x}");
         Self { handle, buttons: 0, cursor: (960., 800.), read: Instant::now() }

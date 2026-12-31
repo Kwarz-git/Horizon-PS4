@@ -37,6 +37,21 @@ index c63d54e6..acf1ce60 100644
      #[cfg(test)]
      let uid = TEST_PEER_UID.with(|source| source.get().unwrap_or(uid));
      check_peer_uid(uid)
+diff --git a/crates/horizon-release-sign/src/dist_store.rs b/crates/horizon-release-sign/src/dist_store.rs
+index 61b03213..dbb920a5 100644
+--- a/crates/horizon-release-sign/src/dist_store.rs
++++ b/crates/horizon-release-sign/src/dist_store.rs
+@@ -85,6 +85,10 @@ pub fn private_dir(dir: &Path, anchor: &Anchor) -> Result<(), String> {
+ }
+ 
+ fn private(dir: &Path) -> Result<(), String> {
++    // The console has one user, and the owner and mode it reports for a new folder fail this.
++    if cfg!(target_vendor = "scei") {
++        return fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()));
++    }
+     #[cfg(unix)]
+     {
+         use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 diff --git a/launcher/Cargo.lock b/launcher/Cargo.lock
 index 48eb9042..1bf75f12 100644
 --- a/launcher/Cargo.lock
@@ -2658,6 +2673,21 @@ index a2f2e93d..f75a21cd 100644
      if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
          && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
      {
+diff --git a/launcher/scenery/src/sky.rs b/launcher/scenery/src/sky.rs
+index 830ac030..900e3dff 100644
+--- a/launcher/scenery/src/sky.rs
++++ b/launcher/scenery/src/sky.rs
+@@ -268,6 +268,10 @@ fn ask_system() -> bool {
+ #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+ fn ask_system() -> bool {
+     use std::sync::atomic::{AtomicBool, Ordering};
++    // The console starts no other program, and has no such setting.
++    if cfg!(target_vendor = "scei") {
++        return false;
++    }
+     static REDUCE: AtomicBool = AtomicBool::new(false);
+     static ASKING: AtomicBool = AtomicBool::new(false);
+     if !ASKING.swap(true, Ordering::AcqRel) {
 diff --git a/launcher/src/account.rs b/launcher/src/account.rs
 index 09fed8e5..78477947 100644
 --- a/launcher/src/account.rs

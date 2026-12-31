@@ -647,6 +647,8 @@ int __wrap_main(int argc, char **argv) {
     setenv("HORIZON_NO_COMMAND_PROBES", "1", 1);
     setenv("HOME", HOME, 1);
     setenv("HORIZON_HOME", HOME, 1);
+    /* Without it, the HTTPS clients that read the system's certificates trust none. */
+    setenv("SSL_CERT_FILE", "/app0/cacert.pem", 1);
     setenv("RUST_BACKTRACE", "1", 1);
     size_t flexible = 0;
     sceKernelAvailableFlexibleMemorySize(&flexible);
