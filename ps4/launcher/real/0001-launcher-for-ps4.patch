@@ -2689,7 +2689,7 @@ index 830ac030..900e3dff 100644
      static ASKING: AtomicBool = AtomicBool::new(false);
      if !ASKING.swap(true, Ordering::AcqRel) {
 diff --git a/launcher/src/account.rs b/launcher/src/account.rs
-index 09fed8e5..78477947 100644
+index 09fed8e5..0dd0d9fd 100644
 --- a/launcher/src/account.rs
 +++ b/launcher/src/account.rs
 @@ -25,6 +25,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -2697,11 +2697,57 @@ index 09fed8e5..78477947 100644
  pub const SERVICE: &str = "dev.playhorizon.launcher";
  const SCOPE: &str = "XboxLive.signin offline_access";
 +#[cfg(target_vendor = "scei")]
-+pub const NOT_CONFIGURED: &str = "Sign in on your PC, then send your session to the console with ps4-session.py.";
++pub const NOT_CONFIGURED: &str = "Sign in with Microsoft first, or send your session from a PC with ps4-session.py.";
 +#[cfg(not(target_vendor = "scei"))]
  pub const NOT_CONFIGURED: &str = "This build of the launcher has no Microsoft sign-in (HORIZON_MSA_CLIENT_ID), so it can't start the game.";
  /// What every Play says while no account in the launcher owns the game.
  pub const NEEDS_OWNER: &str =
+@@ -2361,6 +2364,9 @@ pub fn store() -> &'static dyn SecretStore {
+     static STORE: OnceLock<Box<dyn SecretStore>> = OnceLock::new();
+     STORE
+         .get_or_init(|| {
++            // The console has no keychain: the sign-in is kept in the launcher's sealed file.
++            #[cfg(target_vendor = "scei")]
++            return Box::new(FileStore::launcher());
+             #[cfg(all(not(test), any(target_os = "linux", target_os = "freebsd")))]
+             if std::env::var_os("HORIZON_NO_KEYCHAIN").is_none() {
+                 return Box::new(Layered::new(
+@@ -2387,6 +2393,8 @@ pub fn store() -> &'static dyn SecretStore {
+ /// Tailscale access token. Linux and FreeBSD keep it out of the fallback file.
+ /// On macOS and Windows it uses the same store as sign-ins.
+ pub fn keychain() -> &'static dyn SecretStore {
++    #[cfg(target_vendor = "scei")]
++    return store();
+     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+     {
+         static KEYCHAIN: OnceLock<Box<dyn SecretStore>> = OnceLock::new();
+@@ -2408,6 +2416,26 @@ pub fn in_secrets_file() -> bool {
+         && FileStore::launcher().holds_secrets()
+ }
+ 
++/// The console's game reads who it plays as from this file: renews the selected account's
++/// sign-in if needed and writes it, as `ps4/tools/ps4-session.py` does from a PC.
++#[cfg(target_vendor = "scei")]
++pub fn write_console_session() -> Result<(), String> {
++    let mut accounts = Accounts::load();
++    let pass = launch(&Endpoints::live(), client_id().as_deref(), store(), &mut accounts)
++        .map_err(|_| NEEDS_OWNER.to_string())?;
++    accounts.save_renewed()?;
++    let Some((account, secrets)) = pass.session else {
++        return Err(pass.offline.unwrap_or_else(|| SIGN_IN_AGAIN.into()));
++    };
++    let mut session = json!({"name": account.name, "uuid": account.uuid, "user_type": "msa",
++        "access_token": secrets.minecraft_token});
++    if let Some(xuid) = &secrets.xuid {
++        session["xuid"] = json!(xuid);
++    }
++    std::fs::write("/data/horizon/ps4-session.json", session.to_string())
++        .map_err(|e| format!("ps4-session.json: {e}"))
++}
++
+ // ----- Accounts ------------------------------------------------------------------------------------
+ 
+ /// accounts.json: the signed-in accounts and the one that plays. Never a token.
 diff --git a/launcher/src/blocks_play.rs b/launcher/src/blocks_play.rs
 index a1371729..d3cbf2ac 100644
 --- a/launcher/src/blocks_play.rs
@@ -2754,10 +2800,10 @@ index 2a5e70f3..1982b6f0 100644
                          }
                          Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
 diff --git a/launcher/src/launcher_play.rs b/launcher/src/launcher_play.rs
-index 93ffe3c8..43b099d7 100644
+index 93ffe3c8..6f0e89c3 100644
 --- a/launcher/src/launcher_play.rs
 +++ b/launcher/src/launcher_play.rs
-@@ -524,6 +524,20 @@ impl Launcher {
+@@ -524,6 +524,29 @@ impl Launcher {
      }
  
      pub(crate) fn play(&mut self) {
@@ -2765,9 +2811,18 @@ index 93ffe3c8..43b099d7 100644
 +        // the launcher with it.
 +        #[cfg(target_vendor = "scei")]
 +        {
-+            if !console_session() {
-+                self.client_error = Some(tr(account::NOT_CONFIGURED).into());
-+                return;
++            // The account signed in here, else the session a PC sent.
++            if let Err(why) = account::write_console_session() {
++                if !console_session() {
++                    let signed_in = !account::Accounts::load().accounts.is_empty();
++                    self.client_error = Some(if signed_in {
++                        why
++                    } else {
++                        tr(account::NOT_CONFIGURED).into()
++                    });
++                    return;
++                }
++                eprintln!("launcher: playing with the session already there: {why}");
 +            }
 +            let code = gpui_platform::start_game();
 +            if code != 0 {
@@ -2779,7 +2834,7 @@ index 93ffe3c8..43b099d7 100644
              return;
          }
 diff --git a/launcher/src/launcher_setup.rs b/launcher/src/launcher_setup.rs
-index f66a2cbb..8db0e23c 100644
+index f66a2cbb..15ea19ae 100644
 --- a/launcher/src/launcher_setup.rs
 +++ b/launcher/src/launcher_setup.rs
 @@ -313,7 +313,7 @@ impl Launcher {
@@ -2787,7 +2842,7 @@ index f66a2cbb..8db0e23c 100644
              sign_in_state: None,
              keychain: None,
 -            owner: None,
-+            owner: cfg!(target_vendor = "scei").then(console_session),
++            owner: (cfg!(target_vendor = "scei") && console_session()).then_some(true),
              owner_screen_open: false,
              starting_client: None,
              starting_instance: None,

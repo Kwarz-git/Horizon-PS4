@@ -657,6 +657,11 @@ int __wrap_main(int argc, char **argv) {
     setenv("HORIZON_HOME", HOME, 1);
     /* Without it, the HTTPS clients that read the system's certificates trust none. */
     setenv("SSL_CERT_FILE", "/app0/cacert.pem", 1);
+#ifdef IS_LAUNCHER
+    /* The Microsoft application of this port, for sign-in with a code. An application ID is not
+     * a secret. A fork registers its own. */
+    setenv("HORIZON_MSA_CLIENT_ID", "6c68e86d-8b17-496c-b8d2-328a680031e6", 0);
+#endif
     setenv("RUST_BACKTRACE", "1", 1);
     size_t flexible = 0;
     sceKernelAvailableFlexibleMemorySize(&flexible);
