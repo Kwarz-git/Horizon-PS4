@@ -1,0 +1,76 @@
+diff -ru a/compiler/rustc_codegen_cranelift/Cargo.toml b/compiler/rustc_codegen_cranelift/Cargo.toml
+--- a/compiler/rustc_codegen_cranelift/Cargo.toml	2026-12-31 18:57:34.752597547 +0000
++++ b/compiler/rustc_codegen_cranelift/Cargo.toml	2026-12-31 18:57:34.754719158 +0000
+@@ -4,9 +4,24 @@
+ edition = "2024"
+ 
+ [lib]
+-crate-type = ["dylib"]
+ 
+ [dependencies]
++rustc_target = { path = "../rustc_target" }
++rustc_symbol_mangling = { path = "../rustc_symbol_mangling" }
++rustc_structures = { path = "../rustc_structures" }
++rustc_span = { path = "../rustc_span" }
++rustc_session = { path = "../rustc_session" }
++rustc_middle = { path = "../rustc_middle" }
++rustc_log = { path = "../rustc_log" }
++rustc_index = { path = "../rustc_index" }
++rustc_hir = { path = "../rustc_hir" }
++rustc_errors = { path = "../rustc_errors" }
++rustc_driver = { path = "../rustc_driver" }
++rustc_data_structures = { path = "../rustc_data_structures" }
++rustc_const_eval = { path = "../rustc_const_eval" }
++rustc_codegen_ssa = { path = "../rustc_codegen_ssa" }
++rustc_ast = { path = "../rustc_ast" }
++rustc_abi = { path = "../rustc_abi" }
+ # These have to be in sync with each other
+ cranelift-codegen = { version = "0.135.0", default-features = false, features = ["std", "timing", "unwind", "all-native-arch"] }
+ cranelift-frontend = { version = "0.135.0" }
+diff -ru a/compiler/rustc_codegen_cranelift/src/lib.rs b/compiler/rustc_codegen_cranelift/src/lib.rs
+--- a/compiler/rustc_codegen_cranelift/src/lib.rs	2026-12-31 18:57:34.760863263 +0000
++++ b/compiler/rustc_codegen_cranelift/src/lib.rs	2026-12-31 18:57:34.762633092 +0000
+@@ -262,7 +262,8 @@
+ fn target_tuple(sess: &Session) -> target_lexicon::Triple {
+     // Use versioned target tuple to make `OperatingSystem::MacOSX(...)`
+     // contain a value, which we use when emitting `LC_BUILD_VERSION`.
+-    match back::versioned_llvm_target(sess).parse() {
++    // Cranelift knows no system version: the console's name says FreeBSD 12.
++    match back::versioned_llvm_target(sess).replace("freebsd12", "freebsd").parse() {
+         Ok(tuple) => tuple,
+         Err(err) => sess.dcx().fatal(format!("target not recognized: {}", err)),
+     }
+diff -ru a/compiler/rustc_driver/Cargo.toml b/compiler/rustc_driver/Cargo.toml
+--- a/compiler/rustc_driver/Cargo.toml	2026-12-31 18:57:34.768927534 +0000
++++ b/compiler/rustc_driver/Cargo.toml	2026-12-31 18:57:34.770365072 +0000
+@@ -4,7 +4,6 @@
+ edition = "2024"
+ 
+ [lib]
+-crate-type = ["dylib"]
+ 
+ [dependencies]
+ # tidy-alphabetical-start
+diff -ru a/compiler/rustc_session/src/filesearch.rs b/compiler/rustc_session/src/filesearch.rs
+--- a/compiler/rustc_session/src/filesearch.rs	2026-12-31 18:57:34.776718049 +0000
++++ b/compiler/rustc_session/src/filesearch.rs	2026-12-31 18:57:34.778166378 +0000
+@@ -342,5 +342,6 @@
+     }
+ 
+     from_env_args_next()
+-        .unwrap_or_else(|| default_from_rustc_driver_dll().expect("Failed finding sysroot"))
++        // A console has no way to ask where a program is: the folder is the one it is put in.
++        .unwrap_or_else(|| default_from_rustc_driver_dll().unwrap_or_else(|_| PathBuf::from("/data/rustc-test/sysroot")))
+ }
+diff -ru a/compiler/rustc_target/src/spec/mod.rs b/compiler/rustc_target/src/spec/mod.rs
+--- a/compiler/rustc_target/src/spec/mod.rs	2026-12-31 18:57:34.785034336 +0000
++++ b/compiler/rustc_target/src/spec/mod.rs	2026-12-31 18:57:34.787283597 +0000
+@@ -2941,7 +2941,7 @@
+             path: &Path,
+             unstable_options: bool,
+         ) -> Result<(Target, TargetWarnings), String> {
+-            if !unstable_options {
++            if !unstable_options && !cfg!(target_vendor = "scei") {
+                 return Err(
+                     "custom targets are unstable and require `-Zunstable-options`".to_string()
+                 );

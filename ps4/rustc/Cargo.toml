@@ -1,0 +1,14 @@
+[package]
+name = "rustc-probe"
+version = "0.0.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+rustc_driver_impl = { path = "compiler/rustc_driver_impl" }
+rustc_interface = { path = "compiler/rustc_interface" }
+rustc_codegen_cranelift = { path = "compiler/rustc_codegen_cranelift" }
+
+[profile.release]
+panic = "unwind"
