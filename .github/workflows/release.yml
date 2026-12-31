@@ -22,6 +22,9 @@ env:
 jobs:
   package:
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 350
     steps:
       - name: Free disk space
@@ -45,15 +48,17 @@ jobs:
 
       - name: Install packages
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1
           sudo apt-get update
           sudo apt-get install -y clang-18 lld-18 llvm-18 meson ninja-build python3-mako \
               python3-yaml glslang-tools libdrm-dev flex bison ca-certificates
 
       - name: Install Rust
-        run: rustup toolchain install 1.100.1 --profile minimal --component rust-src
+        run: rustup toolchain install 1.100.1 --profile minimal --component rust-src 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: Get the OpenOrbis SDK and the OpenSSL its packager needs
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1
           cd "$RUNNER_TEMP"
           curl -fsSL -o oo.tgz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.2/v0.5.2.tar.gz
           curl -fsSL -o openssl.tar.bz2 https://repo.anaconda.com/pkgs/main/linux-64/openssl-1.1.1w-h7f8727e_0.tar.bz2
@@ -77,18 +82,27 @@ jobs:
 
       - name: Build the graphics driver
         if: steps.mesa.outputs.cache-hit != 'true'
-        run: ps4/mesa/build-mesa.sh "$RUNNER_TEMP/mesa"
+        run: ps4/mesa/build-mesa.sh "$RUNNER_TEMP/mesa" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: Build the game
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1
           ps4/horizon/fetch.sh
           LD_LIBRARY_PATH="$SSL_LIB" ps4/horizon/package.sh
           rm -rf ps4/horizon/work/target ps4/horizon/work/out/*.pkg
 
       - name: Build the launcher and the package
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1
           cargo fetch --manifest-path ps4/horizon/work/launcher/Cargo.toml
           LD_LIBRARY_PATH="$SSL_LIB" ps4/launcher/real/build.sh
+
+      # The log itself is not readable from everywhere; its end as an annotation is.
+      - name: Say why it failed
+        if: failure()
+        run: |
+          end="$(tail -n 40 "$RUNNER_TEMP/ci.log" | cut -c1-250 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          echo "::error title=End of the log::$end"
 
       - name: Publish the release
         env:

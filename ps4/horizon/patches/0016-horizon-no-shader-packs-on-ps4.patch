@@ -1,0 +1,25 @@
+diff --git a/crates/horizon-client/src/game/interface/shader_packs.rs b/crates/horizon-client/src/game/interface/shader_packs.rs
+index 29ee412a..f1a045ca 100644
+--- a/crates/horizon-client/src/game/interface/shader_packs.rs
++++ b/crates/horizon-client/src/game/interface/shader_packs.rs
+@@ -189,8 +189,20 @@ fn pack_reads_vertices(path: &std::path::Path) -> bool {
+     !horizon_shader_api::package::is_pack(path)
+ }
+ 
++/// PS4: a pack has frozen the graphics chip, which takes the console down with it. None runs
++/// unless the player asks for one with the file `/data/horizon/ps4-shaders`.
++fn packs_allowed() -> bool {
++    static ALLOWED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ALLOWED.get_or_init(|| {
++        !cfg!(target_vendor = "scei") || std::path::Path::new("/data/horizon/ps4-shaders").exists()
++    })
++}
++
+ // A native mod can bundle a pack as `native-<mod-id>`; its Mods toggle controls it too.
+ pub(super) fn active_pack<'a>(picked: &'a str, mods: &ModList) -> &'a str {
++    if !packs_allowed() {
++        return "";
++    }
+     if picked.strip_prefix("native-").is_some_and(|id| {
+         mods.installed
+             .iter()

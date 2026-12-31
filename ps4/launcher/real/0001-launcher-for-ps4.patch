@@ -2914,6 +2914,21 @@ index a8c1315d..51c24e70 100644
              .ok();
              let mut gaps = Vec::new();
              for id in ids {
+diff --git a/launcher/src/private_window.rs b/launcher/src/private_window.rs
+index 78d98775..3ca60afd 100644
+--- a/launcher/src/private_window.rs
++++ b/launcher/src/private_window.rs
+@@ -192,6 +192,10 @@ fn detect() -> Option<Detected> {
+ 
+ #[cfg(all(unix, not(target_os = "macos")))]
+ fn detect() -> Option<Detected> {
++    // PS4: no browser to find, and starting a program there takes the thread down.
++    if cfg!(target_vendor = "scei") {
++        return None;
++    }
+     let said = Command::new("xdg-settings")
+         .args(["get", "default-web-browser"])
+         .stderr(Stdio::null())
 diff --git a/launcher/src/proxy.rs b/launcher/src/proxy.rs
 index 3eff0b59..fb08aece 100644
 --- a/launcher/src/proxy.rs

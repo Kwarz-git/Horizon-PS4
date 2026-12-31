@@ -3,7 +3,7 @@
 
 The console loads no libraries, so a mod is compiled into the executable, the way Horizon builds
 its own. mods/mods.txt lists them, one folder per line: a path inside Horizon's sources, or a
-folder of mods/. Each starts off in the game; the player turns it on in the Mods screen.
+folder of mods/. Each is on in the game.
 
 Writes work/crates/horizon-ps4-mods, which the game calls before it starts.
 """
@@ -67,8 +67,9 @@ for folder, external in mods():
         path = "../../" + folder.relative_to(work).as_posix()
     dependencies.append(f'{package} = {{ path = "{path}" }}')
 
-    # A mod of the game is listed in the Mods screen, and off until the player turns it on.
-    for key, value in (("builtin", True), ("default_enabled", False)):
+    # A mod of the game is listed in the Mods screen. It starts on: the console has nowhere to
+    # turn one on from. `mod.<id>:false` in horizon-mods.txt turns it off.
+    for key, value in (("builtin", True), ("default_enabled", True)):
         line = f"{key} = {str(value).lower()}"
         text, found = re.subn(rf"(?m)^{key}\s*=.*$", line, text)
         if not found:
