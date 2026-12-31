@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-game/build.rs b/crates/horizon-game/build.rs
-index a809ee5f..5d56accd 100644
+index a809ee5f..7456a935 100644
 --- a/crates/horizon-game/build.rs
 +++ b/crates/horizon-game/build.rs
-@@ -3,6 +3,48 @@
+@@ -3,6 +3,49 @@
  #[path = "../../packaging/windows/exe.rs"]
  mod windows_exe;
  
@@ -21,6 +21,7 @@ index a809ee5f..5d56accd 100644
 +fn build_boot() {
 +    let source = "../../../boot.c";
 +    println!("cargo:rerun-if-changed={source}");
++    println!("cargo:rerun-if-changed=../../../files.h");
 +    let object = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("boot.o");
 +    let status = std::process::Command::new("clang-18")
 +        .args(["--target=x86_64-pc-freebsd12-elf", "-O1", "-march=btver2", "-ffreestanding"])
@@ -37,7 +38,7 @@ index a809ee5f..5d56accd 100644
 +    println!("cargo:rustc-link-arg=--wrap=write");
 +    println!("cargo:rustc-link-arg=--wrap=writev");
 +    println!("cargo:rustc-link-arg=--wrap=pthread_create");
-+    for name in ["realpath", "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo", "socket", "accept4", "connect", "ioctl", "fcntl", "setsockopt", "getsockopt", "getpeername", "getsockname", "poll", "send", "recv", "__libc_start_main"] {
++    for name in ["realpath", "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo", "socket", "accept4", "connect", "ioctl", "fcntl", "setsockopt", "getsockopt", "getpeername", "getsockname", "poll", "send", "recv", "__libc_start_main", "link", "linkat", "renameat", "posix_fallocate"] {
 +        println!("cargo:rustc-link-arg=--wrap={name}");
 +    }
 +    // Optional functions the console does not have: left in the import table, they stop the

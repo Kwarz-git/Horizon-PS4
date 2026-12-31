@@ -31,4 +31,5 @@ cp -r "${cpal[0]}" "$work/third_party/cpal"
 mkdir "$work/third_party/cpal/src/host/ps4"
 cp "$here/cpal/ps4.rs" "$work/third_party/cpal/src/host/ps4/mod.rs"
 for patch in "$here"/patches/*.patch; do git -C "$work" apply "$patch"; done
+python3 "$here/mods.py"
 echo "Horizon $commit with $(ls "$here"/patches/*.patch | wc -l) patch(es) in $work"

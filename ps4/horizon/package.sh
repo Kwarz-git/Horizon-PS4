@@ -7,4 +7,6 @@ export BIN=horizon-client ICON="$here/sce_sys/icon0.png"
 # Without LTO: a shorter build while the port is being worked on.
 export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 export CARGO_ARGS="-p horizon-game --bin horizon-client --no-default-features --features horizon-extras,system-allocator,controllers,audio"
+# The mods of mods/mods.txt, built into the game.
+python3 "$here/mods.py"
 exec "$here/../package.sh" horizon/work HRZN00010 "Horizon"

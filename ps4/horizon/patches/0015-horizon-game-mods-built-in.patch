@@ -1,0 +1,25 @@
+diff --git a/crates/horizon-game/Cargo.toml b/crates/horizon-game/Cargo.toml
+index e0af475e..257c0169 100644
+--- a/crates/horizon-game/Cargo.toml
++++ b/crates/horizon-game/Cargo.toml
+@@ -13,6 +13,8 @@ horizon-theme = { path = "../horizon-theme" }
+ horizon-mod-package = { path = "../horizon-mod-package", default-features = false, features = ["index"] }
+ 
+ horizon-mod-host = { path = "../horizon-mod-host", default-features = false }
++# PS4: the Rust mods built into the game (ps4/horizon/mods.py).
++horizon-ps4-mods = { path = "../horizon-ps4-mods" }
+ 
+ # The GameController fallback backend, registered in main() on macOS (docs/layers.md).
+ horizon-gamecontroller = { path = "../horizon-gamecontroller", optional = true }
+diff --git a/crates/horizon-game/src/main.rs b/crates/horizon-game/src/main.rs
+index 65beff43..229f6a7f 100644
+--- a/crates/horizon-game/src/main.rs
++++ b/crates/horizon-game/src/main.rs
+@@ -9,6 +9,7 @@ static GAME_IDENTITY: [u8; horizon_mod_package::game_identity::MARK.len()] =
+ fn main() {
+     horizon_guest_stack::run_main(|| {
+         std::hint::black_box(&GAME_IDENTITY);
++        horizon_ps4_mods::register();
+         horizon_game::main();
+     });
+ }
