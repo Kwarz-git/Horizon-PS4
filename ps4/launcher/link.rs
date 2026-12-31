@@ -12,7 +12,7 @@ fn link_console(ps4: &std::path::Path) {
     let status = std::process::Command::new("clang-18")
         .args(["--target=x86_64-pc-freebsd12-elf", "-O1", "-march=btver2", "-ffreestanding"])
         .args(["-fPIC", "-funwind-tables", "-Wall", "-Werror"])
-        .arg("-DREPORT=\"/data/horizon_launcher.txt\"")
+        .args(["-DREPORT=\"/data/horizon_launcher.txt\"", "-DIS_LAUNCHER"])
         .arg("-c")
         .arg(&source)
         .arg("-o")

@@ -18,10 +18,12 @@ int open(const char *path, int flags, ...);
 long __real_write(int fd, const void *buffer, size_t size);
 long __real_writev(int fd, const void *vectors, int count);
 int fsync(int fd);
+int close(int fd);
 int mkdir(const char *path, unsigned mode);
 int setenv(const char *name, const char *value, int overwrite);
 int atexit(void (*handler)(void));
 int *__error(void);
+int sceSystemServiceLoadExec(const char *path, char *const arguments[]);
 int snprintf(char *buffer, size_t size, const char *format, ...);
 unsigned int sleep(unsigned int seconds);
 int sceKernelSendNotificationRequest(int device, const void *request, size_t size, int blocking);
@@ -608,6 +610,27 @@ static void *run_game(void *unused) {
     game.code = __real_main(game.argc, game.argv);
     return NULL;
 }
+/* Ends the program the console's way: musl's exit is Linux's, and crashed (SIGSYS) with the
+ * screen frozen. The game the launcher started goes back to the launcher: its package carries the
+ * game as client.bin next to it. */
+static void leave(void) {
+    const char *next = "exit"; /* the console's menu */
+#ifndef IS_LAUNCHER
+    int carried = open("/app0/client.bin", 0 /* O_RDONLY */);
+    if (carried >= 0) {
+        close(carried);
+        next = "/app0/eboot.bin";
+    }
+#endif
+    say("boot: leaving for %s", next);
+    char *const none[] = {NULL};
+    int result = sceSystemServiceLoadExec(next, none);
+    say("boot: sceSystemServiceLoadExec = 0x%x", result);
+    /* The console replaces or ends the program shortly after. */
+    if (result == 0)
+        for (;;) sleep(1);
+}
+
 int __wrap_main(int argc, char **argv) {
     report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
     say("boot: report open (fd %d)", report);
@@ -646,6 +669,7 @@ int __wrap_main(int argc, char **argv) {
         say("boot: no thread for the game: 0x%x", started);
     int code = game.code;
     say("boot: main returned %d", code);
+    leave();
     return code;
 }
 
