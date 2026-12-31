@@ -214,7 +214,7 @@ pub fn {entry}() -> BuiltinMod {{
 }}
 "#####
     );
-    write(Path::new(&format!("{work}/shim.rs")), shim.as_bytes())?;
+    write(Path::new(&format!("{work}/shim.rs")), (shim + HELPERS).as_bytes())?;
     let shim_object = format!("{work}/shim.o");
     let second = command(
         format!("{work}/shim.rs"),
@@ -239,3 +239,55 @@ pub fn {entry}() -> BuiltinMod {{
     write(&note, from.as_bytes())?;
     Ok("made".into())
 }
+
+/// What Cranelift calls and the game, built by LLVM, does not carry: defined beside each mod's entry.
+/// (`trunc` is the linker's; a checked multiplication here would call itself.)
+const HELPERS: &str = r#"
+#[unsafe(no_mangle)]
+pub extern "C" fn round(x: f64) -> f64 {
+    let t = x.trunc();
+    if (x - t).abs() >= 0.5 { t + 1f64.copysign(x) } else { t }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn roundf(x: f32) -> f32 {
+    let t = x.trunc();
+    if (x - t).abs() >= 0.5 { t + 1f32.copysign(x) } else { t }
+}
+
+macro_rules! power {
+    ($name:ident, $float:ty) => {
+        #[unsafe(no_mangle)]
+        pub extern "C" fn $name(mut a: $float, b: i32) -> $float {
+            let (mut left, mut result) = (b, 1.0);
+            loop {
+                if left & 1 != 0 {
+                    result *= a;
+                }
+                left /= 2;
+                if left == 0 {
+                    break;
+                }
+                a *= a;
+            }
+            if b < 0 { 1.0 / result } else { result }
+        }
+    };
+}
+power!(__powisf2, f32);
+power!(__powidf2, f64);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn __rust_u128_mulo(a: u128, b: u128, overflow: &mut i32) -> u128 {
+    let product = a.wrapping_mul(b);
+    *overflow = (a != 0 && product / a != b) as i32;
+    product
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn __rust_i128_mulo(a: i128, b: i128, overflow: &mut i32) -> i128 {
+    let product = a.wrapping_mul(b);
+    *overflow = (a != 0 && (product.wrapping_div(a) != b || (a == -1 && b == i128::MIN))) as i32;
+    product
+}
+"#;

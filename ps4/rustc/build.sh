@@ -11,6 +11,9 @@ if [ ! -d "$here/compiler" ]; then
     mkdir -p "$here/library"
     cp -r "$sys/lib/rustlib/src/rust/library/proc_macro" "$here/library/"
     python3 "$here/macros.py" "$here/../horizon/work/crates/horizon-mod-api-macros" "$here/macros"
+    # serde's derives, of the version the game is built with.
+    serde="$(sed -n '/^name = "serde_derive"/{n;s/version = "\(.*\)"/\1/p}' "$here/../horizon/work/Cargo.lock")"
+    python3 "$here/macros.py" "$(echo "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"serde_derive-$serde")" "$here/serde-macros"
     patch -d "$here" -p1 --quiet < "$here/compiler.patch"
 fi
 export PS4_UNWIND=1 CFG_RELEASE=1.100.1 CFG_RELEASE_CHANNEL=stable CFG_VERSION="1.100.1 (20ddd0171 2026-11-25)"

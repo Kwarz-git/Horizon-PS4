@@ -261,7 +261,7 @@ pub fn link(objects: &[&[u8]], game: &HashMap<String, u64>, token: &str, entry: 
         }
     }
     if let Some(first) = missing.first() {
-        return Err(format!("the game lacks {} of what the mod uses, the first: {first}", missing.len()));
+        return Err(format!("the game lacks {} of what the mod uses: {first} {}", missing.len(), missing.join(" ")));
     }
 
     // The table of addresses and the jumps to the game, one per name.

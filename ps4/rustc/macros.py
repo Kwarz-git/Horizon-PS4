@@ -7,6 +7,7 @@ the list the Rust compiler would have generated. Usage: macros.py <macro crate> 
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 source, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -33,12 +34,23 @@ if not found or re.search(r"(?m)^#\[proc_macro", text):
 lib.write_text(
     "#![feature(proc_macro_internals)]\n"
     + text
-    + "\nextern crate proc_macro;\nuse proc_macro::bridge::client::Client;\npub static DECLS: &[Client] = &[\n"
+    + ("" if "\nextern crate proc_macro;" in text else "\nextern crate proc_macro;")
+    + "\nuse proc_macro::bridge::client::Client;\npub static DECLS: &[Client] = &[\n"
     + "".join(decls)
     + "];\n"
 )
-(out / "Cargo.toml").write_text(
-    '[package]\nname = "horizon_mod_api_macros"\nversion = "0.1.0"\nedition = "2024"\n\n'
-    '[dependencies]\nproc-macro2 = "1"\nquote = "1"\nsyn = { version = "2", features = ["full", "visit", "visit-mut"] }\n'
-)
+package = tomllib.loads((source / "Cargo.toml").read_text())["package"]
+if package["name"] == "serde_derive":
+    # The version is read by the macros (`serde::__private<patch>`): the game's serde must match.
+    manifest = (
+        f'[package]\nname = "horizon_serde_derive"\nversion = "{package["version"]}"\nedition = "2021"\n\n'
+        '[dependencies]\nproc-macro2 = "1"\nquote = "1"\n'
+        'syn = { version = "3", features = ["clone-impls", "derive", "parsing", "printing", "proc-macro"] }\n'
+    )
+else:
+    manifest = (
+        '[package]\nname = "horizon_mod_api_macros"\nversion = "0.1.0"\nedition = "2024"\n\n'
+        '[dependencies]\nproc-macro2 = "1"\nquote = "1"\nsyn = { version = "2", features = ["full", "visit", "visit-mut"] }\n'
+    )
+(out / "Cargo.toml").write_text(manifest)
 print(f"macros.py: {found} macros")

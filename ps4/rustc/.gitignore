@@ -6,3 +6,4 @@ out/
 Cargo.lock
 build.log
 macros/
+serde-macros/

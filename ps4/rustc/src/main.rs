@@ -83,13 +83,16 @@ fn unpack(from: &str, to: &std::path::Path) -> std::io::Result<()> {
 fn add_macros() {
     // Both sides of the bridge are the same source built twice: the compiler's copy and the
     // library's have the same layout, as they do between a PC's compiler and a macro library.
-    let macros = unsafe {
+    let part = |macros: &'static [proc_macro::bridge::client::Client]| unsafe {
         std::mem::transmute::<
             &'static [proc_macro::bridge::client::Client],
             &'static [rustc_proc_macro::bridge::client::Client],
-        >(horizon_mod_api_macros::DECLS)
+        >(macros)
     };
-    let _ = rustc_metadata::BUILTIN_MACROS.set(vec![("horizon_mod_api_macros", macros)]);
+    let _ = rustc_metadata::BUILTIN_MACROS.set(vec![
+        ("horizon_mod_api_macros", part(horizon_mod_api_macros::DECLS)),
+        ("serde_derive", part(horizon_serde_derive::DECLS)),
+    ]);
 }
 
 #[cfg(target_vendor = "scei")]
