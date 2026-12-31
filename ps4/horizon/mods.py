@@ -5,6 +5,10 @@ The console loads no libraries, so a mod is compiled into the executable, the wa
 its own. mods/mods.txt lists them, one folder per line: a path inside Horizon's sources, or a
 folder of mods/. Each is on in the game.
 
+mods/loadable.txt lists, the same way, mods left out of the game and loaded from a file when it
+starts (modpack.py makes the file). The game still compiles them, unregistered, so that it keeps
+the functions they call.
+
 Writes work/crates/horizon-ps4-mods, which the game calls before it starts.
 """
 import json
@@ -23,8 +27,8 @@ def fail(why):
     sys.exit(f"mods.py: {why}")
 
 
-def mods():
-    for line in (here / "mods" / "mods.txt").read_text().splitlines():
+def mods(listed):
+    for line in (here / "mods" / listed).read_text().splitlines():
         line = line.split("#")[0].strip()
         if not line:
             continue
@@ -37,8 +41,9 @@ def mods():
 
 shutil.rmtree(out, ignore_errors=True)
 (out / "src").mkdir(parents=True)
-dependencies, registrations = [], []
-for folder, external in mods():
+dependencies, registrations, kept = [], [], []
+listed = [(*m, False) for m in mods("mods.txt")] + [(*m, True) for m in mods("loadable.txt")]
+for folder, external, loadable in listed:
     text = (folder / "horizon-mod.toml").read_text()
     manifest = tomllib.loads(text)
     ident, version = manifest["id"], manifest["version"]
@@ -87,14 +92,36 @@ for folder, external in mods():
         )
         entry = f"|| mod_api::ModEntry::new({json.dumps(ident)}, {crate}::hooks())"
         legacy = "|_, _, _| {}"
-    registrations.append(
-        "    horizon_mod_host::register_builtin(horizon_mod_host::BuiltinMod {\n"
+    value = (
+        "horizon_mod_host::BuiltinMod {\n"
         f"        built: {built},\n"
         f"        manifest_toml: r####\"{text}\"####,\n"
         f"        entry: {entry},\n"
         f"        legacy_preferences: {legacy},\n"
-        "    });\n"
+        "    }"
     )
+    if not loadable:
+        registrations.append(f"    horizon_mod_host::register_builtin({value});\n")
+        continue
+    # A crate of its own with one named function: what modpack.py links with the mod.
+    shim = out.parent / f"horizon-ps4-mod-{ident.replace('_', '-')}"
+    shutil.rmtree(shim, ignore_errors=True)
+    (shim / "src").mkdir(parents=True)
+    (shim / "Cargo.toml").write_text(
+        "# Written by ps4/horizon/mods.py.\n"
+        f'[package]\nname = "{shim.name}"\nversion = "0.0.0"\nedition = "2024"\n'
+        'license = "LGPL-3.0-or-later"\npublish = false\n\n[dependencies]\n'
+        'horizon-mod-host = { path = "../horizon-mod-host", default-features = false }\n'
+        'mod_api = { package = "horizon-mod-api", path = "../horizon-mod-api" }\n'
+        + dependencies.pop().replace('path = "mods/', 'path = "../horizon-ps4-mods/mods/') + "\n"
+    )
+    (shim / "src" / "lib.rs").write_text(
+        "//! Written by ps4/horizon/mods.py.\n\n"
+        "#[unsafe(no_mangle)]\n"
+        f"pub fn horizon_ps4_mod_{ident}() -> horizon_mod_host::BuiltinMod {{\n    {value}\n}}\n"
+    )
+    dependencies.append(f'{shim.name} = {{ path = "../{shim.name}" }}')
+    kept.append(f"{shim.name.replace('-', '_')}::horizon_ps4_mod_{ident}")
 
 (out / "Cargo.toml").write_text(
     """# Written by ps4/horizon/mods.py.
@@ -113,7 +140,11 @@ mod_api = { package = "horizon-mod-api", path = "../horizon-mod-api" }
 )
 (out / "src" / "lib.rs").write_text(
     "//! Written by ps4/horizon/mods.py: the Rust mods built into the game.\n\n"
-    "/// Registers them, before the game starts.\n"
-    "pub fn register() {\n" + "".join(registrations) + "}\n"
+    '#[cfg(target_vendor = "scei")]\nmod loader;\n\n'
+    "/// Registers them, and those loaded from files, before the game starts.\n"
+    "pub fn register() {\n" + "".join(registrations)
+    + "".join(f"    std::hint::black_box({k} as fn() -> _);\n" for k in kept)
+    + '    #[cfg(target_vendor = "scei")]\n    loader::load_all();\n}\n'
 )
-print(f"mods.py: {len(registrations)} mod(s) built into the game")
+shutil.copy(here / "loader.rs", out / "src" / "loader.rs")
+print(f"mods.py: {len(registrations)} mod(s) built into the game, {len(kept)} loadable")

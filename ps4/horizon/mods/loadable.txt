@@ -1,0 +1,2 @@
+# Mods left out of the game and loaded from /data/horizon/native-mods (one folder per line).
+extras/mods/inventory

@@ -2,4 +2,4 @@
 # folder put beside this file.
 
 # Horizon's own: Mouse Tweaks and inventory sorting.
-extras/mods/inventory
+# extras/mods/inventory
