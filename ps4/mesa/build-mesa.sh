@@ -34,6 +34,12 @@ fi
 # submissions past it when a hang was noticed, and only 16 were kept.
 sed -i 's/} recent\[16\];/} recent[256];/' "$work/mesa/src/amd/common/ac_ps4_drm.c"
 grep -q '} recent\[256\];' "$work/mesa/src/amd/common/ac_ps4_drm.c"
+# The system ends a hung app within seconds, maybe while the report is being written: line by line,
+# so that what was written stays.
+report="$work/mesa/src/amd/common/ac_ps4_drm.c"
+grep -q 'setvbuf(f' "$report" ||
+    sed -i 's|^\( *\)FILE \*f = fopen("/data/horizon_gpu/gpu-hang.txt", "w");$|&\n\1if (f) setvbuf(f, NULL, _IOLBF, 4096);|' "$report"
+grep -q 'setvbuf(f' "$report"
 
 export CLANG_VER=18 PSB="$work" PS4_SYSROOT="$work/sysroot" PS4_KIT="$work/ps4-kit"
 bash "$work/ps4-kit/toolchain/prepare-sysroot.sh" > "$work/sysroot.log" 2>&1 ||
