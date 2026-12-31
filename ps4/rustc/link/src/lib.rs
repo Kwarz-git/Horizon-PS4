@@ -116,6 +116,23 @@ struct Segment {
 /// A word the loader writes: (segment, place in it, what it holds).
 type Fixup = (usize, u64, Target);
 
+/// Roundings the console's compiler calls where a PC's writes the instruction: the console's
+/// processor has it (SSE4.1), so the function is the instruction and a return.
+fn rounding(name: &str) -> Option<[u8; 7]> {
+    let (size, mode) = match name {
+        "floor" => (0x0B, 9),
+        "floorf" => (0x0A, 9),
+        "ceil" => (0x0B, 10),
+        "ceilf" => (0x0A, 10),
+        "trunc" => (0x0B, 11),
+        "truncf" => (0x0A, 11),
+        "rint" | "roundeven" => (0x0B, 8),
+        "rintf" | "roundevenf" => (0x0A, 8),
+        _ => return None,
+    };
+    Some([0x66, 0x0F, 0x3A, size, 0xC0, mode, 0xC3])
+}
+
 /// `game`: the address of each of the game's symbols, `horizon_ps4_anchor` among them.
 /// `entry`: the function the loader calls. Returns the file's bytes.
 pub fn link(objects: &[&[u8]], game: &HashMap<String, u64>, token: &str, entry: &str) -> Result<Vec<u8>> {
@@ -183,6 +200,19 @@ pub fn link(objects: &[&[u8]], game: &HashMap<String, u64>, token: &str, entry: 
             let at = end.next_multiple_of(align);
             segment.zeroes += at - end + size;
             defined.insert(name, (Target::Image(TABLE, at), false));
+        }
+    }
+
+    for object in &objects {
+        for s in &object.symbols {
+            if s.section == 0 && !defined.contains_key(&s.name) && !game.contains_key(&s.name) {
+                if let Some(code) = rounding(&s.name) {
+                    let into = &mut segments[CODE].data;
+                    into.resize(into.len().next_multiple_of(16), 0xCC);
+                    defined.insert(s.name.clone(), (Target::Image(CODE, into.len() as u64), false));
+                    into.extend_from_slice(&code);
+                }
+            }
         }
     }
 
