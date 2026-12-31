@@ -156,3 +156,53 @@ unsafe extern "C" fn getcwd(into: *mut u8, size: usize) -> *mut u8 {
     unsafe { std::ptr::copy_nonoverlapping(here.as_ptr(), into, here.len()) };
     into
 }
+
+// Unwinding (a compile error is one) needs the program's own error tables, which musl's walk of
+// the program headers does not find on the console: it describes them itself.
+#[repr(C)]
+struct ProgramHeader {
+    kind: u32,
+    flags: u32,
+    offset: u64,
+    address: u64,
+    physical: u64,
+    file_size: u64,
+    size: u64,
+    align: u64,
+}
+
+#[repr(C)]
+struct ProgramInfo {
+    base: u64,
+    name: *const u8,
+    headers: *const ProgramHeader,
+    count: u16,
+    added: u64,
+    removed: u64,
+    tls_module: usize,
+    tls_data: *mut u8,
+}
+
+unsafe extern "C" {
+    static __eh_frame_hdr_start: u8;
+    static __eh_frame_hdr_end: u8;
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn dl_iterate_phdr(
+    each: unsafe extern "C" fn(*mut ProgramInfo, usize, *mut u8) -> i32,
+    data: *mut u8,
+) -> i32 {
+    let tables = (&raw const __eh_frame_hdr_start) as u64;
+    let size = (&raw const __eh_frame_hdr_end) as u64 - tables;
+    let header = |kind, address, size| ProgramHeader {
+        kind, flags: 5, offset: 0, address, physical: address, file_size: size, size, align: 8,
+    };
+    // One loaded part that holds every address of the program, and its table of error frames.
+    let headers = [header(1, 0, 1 << 47), header(0x6474_e550, tables, size)];
+    let mut info = ProgramInfo {
+        base: 0, name: c"".as_ptr().cast(), headers: headers.as_ptr(), count: 2,
+        added: 0, removed: 0, tls_module: 0, tls_data: std::ptr::null_mut(),
+    };
+    unsafe { each(&mut info, size_of::<ProgramInfo>(), data) }
+}
