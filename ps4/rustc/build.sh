@@ -10,6 +10,7 @@ if [ ! -d "$here/compiler" ]; then
     cp -r "$sys/lib/rustlib/rustc-src/rust/compiler" "$sys/lib/rustlib/rustc-src/rust/Cargo.lock" "$here/"
     mkdir -p "$here/library"
     cp -r "$sys/lib/rustlib/src/rust/library/proc_macro" "$here/library/"
+    python3 "$here/macros.py" "$here/../horizon/work/crates/horizon-mod-api-macros" "$here/macros"
     patch -d "$here" -p1 --quiet < "$here/compiler.patch"
 fi
 export CFG_RELEASE=1.100.1 CFG_RELEASE_CHANNEL=stable CFG_VERSION="1.100.1 (20ddd0171 2026-11-25)"
@@ -17,7 +18,7 @@ export CFG_VER_HASH=20ddd01716a87c0fcf06ae4752d85a4abc15bcdf CFG_VER_DATE=2026-1
 export CFG_COMPILER_HOST_TRIPLE=x86_64-scei-freebsd RUSTC_INSTALL_BINDIR=bin CFG_LIBDIR_RELATIVE=lib
 # The sources come without the documentation tests some crates include: empty files do.
 for _ in $(seq 8); do
-    if CARGO_COMMAND="${1:-build}" CARGO_ARGS="--keep-going -Zbuild-std=std,panic_abort,panic_unwind" \
+    if CARGO_COMMAND="${1:-build}" CARGO_ARGS="--keep-going -Zbuild-std=std,panic_abort,panic_unwind,proc_macro" \
         "$here/../build.sh" rustc 2>&1 | tee "$here/build.log"; then exit 0; fi
     missing="$(grep -oE "couldn't read \`[^\`]+\`" "$here/build.log" | cut -d'`' -f2)" || exit 1
     for f in $missing; do f="$(realpath -m "$here/$f")"; case "$f" in "$here"/*) mkdir -p "$(dirname "$f")"; touch "$f" ;; esac; done

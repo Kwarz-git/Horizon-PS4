@@ -1,6 +1,6 @@
 diff -ru a/compiler/rustc_codegen_cranelift/Cargo.toml b/compiler/rustc_codegen_cranelift/Cargo.toml
---- a/compiler/rustc_codegen_cranelift/Cargo.toml	2026-12-31 18:57:34.752597547 +0000
-+++ b/compiler/rustc_codegen_cranelift/Cargo.toml	2026-12-31 18:57:34.754719158 +0000
+--- a/compiler/rustc_codegen_cranelift/Cargo.toml	2026-12-31 19:38:20.115153187 +0000
++++ b/compiler/rustc_codegen_cranelift/Cargo.toml	2026-12-31 19:38:20.116220904 +0000
 @@ -4,9 +4,24 @@
  edition = "2024"
  
@@ -28,8 +28,8 @@ diff -ru a/compiler/rustc_codegen_cranelift/Cargo.toml b/compiler/rustc_codegen_
  cranelift-codegen = { version = "0.135.0", default-features = false, features = ["std", "timing", "unwind", "all-native-arch"] }
  cranelift-frontend = { version = "0.135.0" }
 diff -ru a/compiler/rustc_codegen_cranelift/src/lib.rs b/compiler/rustc_codegen_cranelift/src/lib.rs
---- a/compiler/rustc_codegen_cranelift/src/lib.rs	2026-12-31 18:57:34.760863263 +0000
-+++ b/compiler/rustc_codegen_cranelift/src/lib.rs	2026-12-31 18:57:34.762633092 +0000
+--- a/compiler/rustc_codegen_cranelift/src/lib.rs	2026-12-31 19:38:20.121048279 +0000
++++ b/compiler/rustc_codegen_cranelift/src/lib.rs	2026-12-31 19:38:20.122102046 +0000
 @@ -262,7 +262,8 @@
  fn target_tuple(sess: &Session) -> target_lexicon::Triple {
      // Use versioned target tuple to make `OperatingSystem::MacOSX(...)`
@@ -41,8 +41,8 @@ diff -ru a/compiler/rustc_codegen_cranelift/src/lib.rs b/compiler/rustc_codegen_
          Err(err) => sess.dcx().fatal(format!("target not recognized: {}", err)),
      }
 diff -ru a/compiler/rustc_driver/Cargo.toml b/compiler/rustc_driver/Cargo.toml
---- a/compiler/rustc_driver/Cargo.toml	2026-12-31 18:57:34.768927534 +0000
-+++ b/compiler/rustc_driver/Cargo.toml	2026-12-31 18:57:34.770365072 +0000
+--- a/compiler/rustc_driver/Cargo.toml	2026-12-31 19:38:20.127173810 +0000
++++ b/compiler/rustc_driver/Cargo.toml	2026-12-31 19:38:20.128396851 +0000
 @@ -4,7 +4,6 @@
  edition = "2024"
  
@@ -51,9 +51,59 @@ diff -ru a/compiler/rustc_driver/Cargo.toml b/compiler/rustc_driver/Cargo.toml
  
  [dependencies]
  # tidy-alphabetical-start
+diff -ru a/compiler/rustc_metadata/src/host_dylib.rs b/compiler/rustc_metadata/src/host_dylib.rs
+--- a/compiler/rustc_metadata/src/host_dylib.rs	2026-12-31 19:38:20.133221120 +0000
++++ b/compiler/rustc_metadata/src/host_dylib.rs	2026-12-31 19:38:20.134419290 +0000
+@@ -128,6 +128,17 @@
+     stable_crate_id: StableCrateId,
+ ) -> Result<&'static [ProcMacroClient], DylibError> {
+     let sym_name = rustc_session::generate_proc_macro_decls_symbol(stable_crate_id);
++    let file = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
++    for (name, macros) in crate::BUILTIN_MACROS.get().into_iter().flatten() {
++        if file.starts_with(&format!("lib{name}-")) {
++            return Ok(macros);
++        }
++    }
++    // A console loads no library: a macro crate that is not part of the compiler has no macro
++    // here, which only matters to a mod that uses one.
++    if cfg!(target_vendor = "scei") {
++        return Ok(&[]);
++    }
+     debug!("trying to dlsym proc_macros {} for symbol `{}`", path.display(), sym_name);
+ 
+     unsafe {
+diff -ru a/compiler/rustc_metadata/src/lib.rs b/compiler/rustc_metadata/src/lib.rs
+--- a/compiler/rustc_metadata/src/lib.rs	2026-12-31 19:38:20.139367572 +0000
++++ b/compiler/rustc_metadata/src/lib.rs	2026-12-31 19:38:20.140543518 +0000
+@@ -17,6 +17,11 @@
+ mod eii;
+ mod foreign_modules;
+ mod host_dylib;
++
++/// Procedural macro crates that are part of this compiler, by name.
++pub static BUILTIN_MACROS: std::sync::OnceLock<
++    Vec<(&'static str, &'static [rustc_proc_macro::bridge::client::Client])>,
++> = std::sync::OnceLock::new();
+ mod native_libs;
+ mod rmeta;
+ 
+diff -ru a/compiler/rustc_metadata/src/locator.rs b/compiler/rustc_metadata/src/locator.rs
+--- a/compiler/rustc_metadata/src/locator.rs	2026-12-31 19:38:20.142060315 +0000
++++ b/compiler/rustc_metadata/src/locator.rs	2026-12-31 19:38:20.146882952 +0000
+@@ -715,7 +715,9 @@
+             return None;
+         }
+ 
+-        if header.triple != self.tuple {
++        // The macros built into the console's compiler are described by the libraries of the PC
++        // that built the game: theirs is its triple.
++        if header.triple != self.tuple && !(self.is_proc_macro && cfg!(target_vendor = "scei")) {
+             info!("Rejecting via crate triple: expected {} got {}", self.tuple, header.triple);
+             crate_rejections.via_triple.push(CrateMismatch {
+                 path: libpath.to_path_buf(),
 diff -ru a/compiler/rustc_session/src/filesearch.rs b/compiler/rustc_session/src/filesearch.rs
---- a/compiler/rustc_session/src/filesearch.rs	2026-12-31 18:57:34.776718049 +0000
-+++ b/compiler/rustc_session/src/filesearch.rs	2026-12-31 18:57:34.778166378 +0000
+--- a/compiler/rustc_session/src/filesearch.rs	2026-12-31 19:38:20.152480595 +0000
++++ b/compiler/rustc_session/src/filesearch.rs	2026-12-31 19:38:20.153938009 +0000
 @@ -342,5 +342,6 @@
      }
  
@@ -63,8 +113,8 @@ diff -ru a/compiler/rustc_session/src/filesearch.rs b/compiler/rustc_session/src
 +        .unwrap_or_else(|| default_from_rustc_driver_dll().unwrap_or_else(|_| PathBuf::from("/data/rustc-test/sysroot")))
  }
 diff -ru a/compiler/rustc_target/src/spec/mod.rs b/compiler/rustc_target/src/spec/mod.rs
---- a/compiler/rustc_target/src/spec/mod.rs	2026-12-31 18:57:34.785034336 +0000
-+++ b/compiler/rustc_target/src/spec/mod.rs	2026-12-31 18:57:34.787283597 +0000
+--- a/compiler/rustc_target/src/spec/mod.rs	2026-12-31 19:38:20.159059589 +0000
++++ b/compiler/rustc_target/src/spec/mod.rs	2026-12-31 19:38:20.160829998 +0000
 @@ -2941,7 +2941,7 @@
              path: &Path,
              unstable_options: bool,

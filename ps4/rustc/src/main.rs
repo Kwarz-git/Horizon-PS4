@@ -1,13 +1,51 @@
 //! Rust's compiler as a console program, with Cranelift in place of LLVM.
 //! Compiles /data/rustc-test/test.rs and writes what happened to /data/rustc-test/log.txt.
+#![feature(proc_macro_internals)]
+#![allow(internal_features)]
+extern crate proc_macro;
 extern crate rustc_codegen_cranelift;
 extern crate rustc_driver_impl;
 extern crate rustc_interface;
+extern crate rustc_metadata;
+extern crate rustc_proc_macro;
 
 use std::os::fd::IntoRawFd;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 unsafe extern "C" {
-    fn dup2(from: i32, to: i32) -> i32;
+    fn __real_write(fd: i32, from: *const u8, size: usize) -> isize;
+    fn __real_writev(fd: i32, vectors: *const u8, count: i32) -> isize;
+    fn fsync(fd: i32) -> i32;
+}
+
+/// Where what the compiler says goes: standard output and error lead nowhere on the console.
+static LOG: AtomicI32 = AtomicI32::new(-1);
+
+fn to_log(fd: i32) -> i32 {
+    let log = LOG.load(Ordering::Relaxed);
+    if (fd == 1 || fd == 2) && log >= 0 { log } else { fd }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __wrap_write(fd: i32, from: *const u8, size: usize) -> isize {
+    unsafe {
+        let written = __real_write(to_log(fd), from, size);
+        if fd == 1 || fd == 2 {
+            fsync(to_log(fd));
+        }
+        written
+    }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __wrap_writev(fd: i32, vectors: *const u8, count: i32) -> isize {
+    unsafe {
+        let written = __real_writev(to_log(fd), vectors, count);
+        if fd == 1 || fd == 2 {
+            fsync(to_log(fd));
+        }
+        written
+    }
 }
 
 struct WithCranelift;
@@ -18,38 +56,39 @@ impl rustc_driver_impl::Callbacks for WithCranelift {
     }
 }
 
-/// What the compiler reads, carried in the program and put where it looks.
-fn unpack() {
-    const LIB: &str = "/data/rustc-test/sysroot/lib/rustlib/x86_64-scei-freebsd/lib";
-    std::fs::create_dir_all(LIB).unwrap();
-    let target = include_bytes!("../files/target.json");
-    std::fs::write("/data/rustc-test/x86_64-scei-freebsd.json", target).unwrap();
-    std::fs::write("/data/rustc-test/sysroot/lib/rustlib/x86_64-scei-freebsd/target.json", target).unwrap();
-    std::fs::write(format!("{LIB}/libcompiler_builtins-bae8b12e03f0c85f.rmeta"), include_bytes!("../files/compiler_builtins.rmeta")).unwrap();
-    std::fs::write(format!("{LIB}/libcore-e91f0842c1a8c5e9.rmeta"), include_bytes!("../files/core.rmeta")).unwrap();
-    std::fs::write(
-        "/data/rustc-test/test.rs",
-        "#![no_std]\n\npub fn answer(x: u32) -> u32 {\n    (0..x).map(|i| i * 2).sum()\n}\n",
-    )
-    .unwrap();
+/// The libraries and the mod travel in the package; the compiler works in /data.
+fn unpack(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let to = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            unpack(&entry.path(), &to)?;
+        } else {
+            std::io::copy(&mut std::fs::File::open(entry.path())?, &mut std::fs::File::create(to)?)?;
+        }
+    }
+    Ok(())
 }
 
 fn main() {
+    add_macros();
     let _ = std::fs::create_dir_all("/data/rustc-test");
     let log = std::fs::File::create("/data/rustc-test/log.txt").unwrap().into_raw_fd();
-    unsafe {
-        dup2(log, 1);
-        dup2(log, 2);
-    }
+    LOG.store(log, Ordering::Relaxed);
     std::panic::set_hook(Box::new(|why| eprintln!("panic: {why}")));
     eprintln!("start");
-    unpack();
+    let carried = std::path::Path::new("/app0/rustc-data");
+    if carried.is_dir() {
+        eprintln!("unpack: {:?}", unpack(carried, std::path::Path::new("/data/rustc-test")));
+    }
     let began = std::time::Instant::now();
     let args = |list: &str| list.split(' ').map(str::to_owned).collect::<Vec<_>>();
-    for line in [
-        "rustc -vV",
-        "rustc /data/rustc-test/test.rs --crate-type rlib --edition 2024 --target /data/rustc-test/x86_64-scei-freebsd.json -Zunstable-options --sysroot /data/rustc-test/sysroot -Cpanic=abort --emit=obj -o /data/rustc-test/test.o",
-    ] {
+    // The command is read from a file, one argument a line, to change it without a rebuild.
+    let command = std::fs::read_to_string("/data/rustc-test/command.txt").unwrap_or_default();
+    let command = command.lines().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
+    for line in ["rustc -vV", command.as_str()] {
+
         eprintln!("> {line}");
         rustc_driver_impl::run_compiler(&args(line), &mut WithCranelift);
         eprintln!("done after {:.1} s", began.elapsed().as_secs_f32());

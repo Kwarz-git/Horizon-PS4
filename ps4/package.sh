@@ -60,6 +60,12 @@ set_entry TITLE Utf8 128 "$title"
 set_entry TITLE_ID Utf8 12 "$title_id"
 set_entry VERSION Utf8 8 1.00
 
+# EXTRA_DIR: a folder whose files the package also carries, under its own name.
+if [ -n "${EXTRA_DIR:-}" ]; then
+    cp -r "$EXTRA_DIR" "$out/"
+    extra="$extra $(cd "$out" && find "$(basename "$EXTRA_DIR")" -type f | sort | tr '\n' ' ')"
+fi
+
 cd "$out"
 "$OPENORBIS/bin/linux/create-gp4" -out pkg.gp4 --content-id="$content_id" --files \
     "eboot.bin cacert.pem sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $extra $(echo sce_module/*.prx)"

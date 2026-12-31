@@ -6,6 +6,9 @@ edition = "2024"
 [workspace]
 
 [dependencies]
+rustc_metadata = { path = "compiler/rustc_metadata" }
+rustc_proc_macro = { path = "compiler/rustc_proc_macro" }
+horizon_mod_api_macros = { path = "macros" }
 rustc_driver_impl = { path = "compiler/rustc_driver_impl" }
 rustc_interface = { path = "compiler/rustc_interface" }
 rustc_codegen_cranelift = { path = "compiler/rustc_codegen_cranelift" }
