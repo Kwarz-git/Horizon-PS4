@@ -2689,7 +2689,7 @@ index 830ac030..900e3dff 100644
      static ASKING: AtomicBool = AtomicBool::new(false);
      if !ASKING.swap(true, Ordering::AcqRel) {
 diff --git a/launcher/src/account.rs b/launcher/src/account.rs
-index 09fed8e5..0dd0d9fd 100644
+index 09fed8e5..85e488fd 100644
 --- a/launcher/src/account.rs
 +++ b/launcher/src/account.rs
 @@ -25,6 +25,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -2748,6 +2748,25 @@ index 09fed8e5..0dd0d9fd 100644
  // ----- Accounts ------------------------------------------------------------------------------------
  
  /// accounts.json: the signed-in accounts and the one that plays. Never a token.
+@@ -3141,6 +3169,7 @@ impl SignIn {
+         let (thread_state, thread_cancel) = (state.clone(), cancel.clone());
+         std::thread::spawn(move || {
+             let set = |s| *thread_state.lock().unwrap_or_else(|e| e.into_inner()) = s;
++            log_line(format_args!("launcher: sign-in started"));
+             let result = (|| {
+                 // Before Microsoft's page, not after: the sign-in couldn't be saved.
+                 if crate::backend::replaced_while_running() {
+@@ -3172,6 +3201,10 @@ impl SignIn {
+                 accounts.save()?;
+                 Ok(account)
+             })();
++            match &result {
++                Ok(_) => log_line(format_args!("launcher: sign-in done")),
++                Err(e) => log_line(format_args!("launcher: sign-in failed: {e}")),
++            }
+             set(SignInState::Done(result));
+         });
+         Self { state, cancel }
 diff --git a/launcher/src/blocks_play.rs b/launcher/src/blocks_play.rs
 index a1371729..d3cbf2ac 100644
 --- a/launcher/src/blocks_play.rs
@@ -2861,6 +2880,18 @@ index f66a2cbb..15ea19ae 100644
          self.releases = Load::Loading;
          self.notes.clear();
          let tx = self.tx.clone();
+diff --git a/launcher/src/mods_page.rs b/launcher/src/mods_page.rs
+index a8c1315d..51c24e70 100644
+--- a/launcher/src/mods_page.rs
++++ b/launcher/src/mods_page.rs
+@@ -1394,6 +1394,7 @@ impl Launcher {
+             let browser = horizon::fit::Browser::new(
+                 instance.as_ref().filter(|_| query.kind == PackKind::Mod),
+             )
++            .inspect_err(|e| eprintln!("launcher: mods can't be checked: {e}"))
+             .ok();
+             let mut gaps = Vec::new();
+             for id in ids {
 diff --git a/launcher/src/proxy.rs b/launcher/src/proxy.rs
 index 3eff0b59..fb08aece 100644
 --- a/launcher/src/proxy.rs

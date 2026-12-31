@@ -641,6 +641,8 @@ int rename(const char *from, const char *to);
 #include "files.h"
 
 int __wrap_main(int argc, char **argv) {
+    /* Every start of a program writes a new report: the one before stays beside it. */
+    rename(REPORT, REPORT ".old");
     report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
     say("boot: report open (fd %d)", report);
     if (report < 0) notify("Horizon cannot write " REPORT);
