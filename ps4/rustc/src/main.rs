@@ -101,6 +101,25 @@ unsafe extern "C" {
     fn sceSystemServiceLoadExec(path: *const u8, arguments: *const *const u8) -> i32;
 }
 
+/// Shows the console's own notification: the only sign of life of a program that draws nothing.
+fn notify(message: &str) {
+    #[cfg(target_vendor = "scei")]
+    {
+        #[link(name = "kernel")]
+        unsafe extern "C" {
+            fn sceKernelSendNotificationRequest(device: i32, request: *const u8, size: usize, blocking: i32) -> i32;
+        }
+        // The system's request: 3120 bytes, the target user (-1, all) at 16, the text at 45.
+        let mut request = [0u8; 3120];
+        request[16..20].copy_from_slice(&(-1i32).to_le_bytes());
+        let length = message.len().min(1023);
+        request[45..45 + length].copy_from_slice(&message.as_bytes()[..length]);
+        // SAFETY: a request of the size the system expects, only read.
+        unsafe { sceKernelSendNotificationRequest(0, request.as_ptr(), request.len(), 0) };
+    }
+    eprintln!("notification: {message}");
+}
+
 fn main() {
     add_macros();
     let kit = std::path::Path::new(mods::KIT);
@@ -123,10 +142,15 @@ fn main() {
             Err(e) => eprintln!("unpack: {e}"),
         }
     }
-    mods::make_all(&mut |args| {
+    notify("Horizon: preparing your mods. The screen stays black, please wait.");
+    let (ready, failed) = mods::make_all(&mut |args| {
         rustc_driver_impl::catch_fatal_errors(|| rustc_driver_impl::run_compiler(args, &mut WithCranelift)).is_ok()
     });
     eprintln!("finished");
+    notify(&match failed {
+        0 => format!("Horizon: {ready} mod(s) ready. Close this app and play."),
+        _ => format!("Horizon: {ready} mod(s) ready, {failed} not supported yet. Close this app and play."),
+    });
     #[cfg(target_vendor = "scei")]
     if std::path::Path::new("/app0/client.bin").is_file() {
         // SAFETY: a terminated path and an empty, terminated argument list.

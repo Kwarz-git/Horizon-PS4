@@ -11,8 +11,8 @@ const OUT: &str = "/data/horizon/native-mods";
 const INSTALLED: &str = "horizon-native-mods";
 
 /// Makes every installed mod that has no file for this build of the game. `compile` runs the
-/// compiler and says whether it succeeded.
-pub fn make_all(compile: &mut dyn FnMut(&[String]) -> bool) {
+/// compiler and says whether it succeeded. Returns how many mods have their file, and how many not.
+pub fn make_all(compile: &mut dyn FnMut(&[String]) -> bool) -> (usize, usize) {
     let mut found = Vec::new();
     find(Path::new("/data/horizon"), 0, &mut found);
     found.sort();
@@ -25,17 +25,23 @@ pub fn make_all(compile: &mut dyn FnMut(&[String]) -> bool) {
         !off
     });
     remove_others(&found);
+    let total = found.len();
+    let mut ready = 0;
     for package in found {
         let shown = package.display().to_string();
         let began = std::time::Instant::now();
         eprintln!("{shown}: making");
         // A fault of the compiler on one mod leaves the others.
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| make(&package, compile))) {
-            Ok(Ok(said)) => eprintln!("{shown}: {said} ({:.1} s)", began.elapsed().as_secs_f32()),
+            Ok(Ok(said)) => {
+                ready += 1;
+                eprintln!("{shown}: {said} ({:.1} s)", began.elapsed().as_secs_f32());
+            }
             Ok(Err(why)) => eprintln!("{shown}: NOT MADE: {why}"),
             Err(_) => eprintln!("{shown}: NOT MADE: the compiler failed on it (see above)"),
         }
     }
+    (ready, total - ready)
 }
 
 fn find(folder: &Path, depth: u32, found: &mut Vec<PathBuf>) {
