@@ -1,9 +1,9 @@
 /* File functions that OpenOrbis' C library leaves empty (each fails with ENOSYS), written over the
  * ones the console's kernel library has. Included by boot.c. The console offers no hard link:
- * `link` copies, and still never replaces what is there. Numbers are FreeBSD's. */
+ * `link` copies, and still never replaces what is there. The names are wrapped by the linker. Numbers are FreeBSD's. */
 #define FILES_AT_FDCWD (-100)
 
-int link(const char *from, const char *to) {
+int __wrap_link(const char *from, const char *to) {
     int folder = open(from, 0x20000 /* O_DIRECTORY */);
     if (folder >= 0) {
         close(folder);
@@ -46,17 +46,17 @@ static int whole(int folder, const char *path) {
     return 0;
 }
 
-int linkat(int from_folder, const char *from, int to_folder, const char *to, int flags) {
+int __wrap_linkat(int from_folder, const char *from, int to_folder, const char *to, int flags) {
     (void)flags;
-    return whole(from_folder, from) && whole(to_folder, to) ? link(from, to) : -1;
+    return whole(from_folder, from) && whole(to_folder, to) ? __wrap_link(from, to) : -1;
 }
 
-int renameat(int from_folder, const char *from, int to_folder, const char *to) {
+int __wrap_renameat(int from_folder, const char *from, int to_folder, const char *to) {
     return whole(from_folder, from) && whole(to_folder, to) ? rename(from, to) : -1;
 }
 
 /* Returns the error number. */
-int posix_fallocate(int fd, long offset, long length) {
+int __wrap_posix_fallocate(int fd, long offset, long length) {
     if (offset < 0 || length <= 0) return 22; /* EINVAL */
     long at = lseek(fd, 0, 1 /* SEEK_CUR */);
     long size = lseek(fd, 0, 2 /* SEEK_END */);

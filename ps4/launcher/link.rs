@@ -27,6 +27,7 @@ fn link_console(ps4: &std::path::Path) {
         "readlink", "futimens", "utimensat", "getrandom", "getaddrinfo", "freeaddrinfo",
         "socket", "accept4", "connect", "ioctl", "fcntl", "setsockopt", "getsockopt",
         "getpeername", "getsockname", "poll", "send", "recv", "dl_iterate_phdr", "__libc_start_main", "posix_spawn", "posix_spawnp", "fork",
+        "link", "linkat", "renameat", "posix_fallocate",
     ] {
         println!("cargo:rustc-link-arg=--wrap={name}");
     }
