@@ -1,0 +1,42 @@
+diff --git a/crates/horizon-client-render/src/auth.rs b/crates/horizon-client-render/src/auth.rs
+index f45b328b..08b7afd9 100644
+--- a/crates/horizon-client-render/src/auth.rs
++++ b/crates/horizon-client-render/src/auth.rs
+@@ -82,6 +82,18 @@ impl AuthSession {
+     /// Read the session file the launcher wrote and delete it at once. It
+     /// must be fresh and, on Unix, readable by its owner only.
+     pub fn load(path: &Path) -> Result<Self, String> {
++        // PS4: the file comes over FTP and there is no launcher to write it again at each start,
++        // so it is kept, whatever its mode and age, until the token in it expires.
++        if cfg!(target_vendor = "scei") {
++            let text = std::fs::read_to_string(path)
++                .map_err(|e| format!("{}: {e}", path.display()))?;
++            let session = Self::parse(&text)?;
++            if session.expired() {
++                let _ = std::fs::remove_file(path);
++                return Err("the session expired: send it from the PC again".into());
++            }
++            return Ok(session);
++        }
+         let meta = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+         let refuse = |why: &str| {
+             let _ = std::fs::remove_file(path);
+diff --git a/crates/horizon-client/src/game/runtime/launch_options.rs b/crates/horizon-client/src/game/runtime/launch_options.rs
+index c114d7d0..1af106de 100644
+--- a/crates/horizon-client/src/game/runtime/launch_options.rs
++++ b/crates/horizon-client/src/game/runtime/launch_options.rs
+@@ -159,6 +159,14 @@ impl Options {
+                 .and_then(|_| horizon_client::auth::AuthSession::parse(&text))
+                 .map(Some)
+         } else {
++            // PS4: a homebrew app gets no arguments; `ps4/tools/ps4-session.py` leaves it here.
++            #[cfg(target_vendor = "scei")]
++            if o.session_file.is_none() {
++                let sent = "/data/horizon/ps4-session.json";
++                if std::path::Path::new(sent).exists() {
++                    o.session_file = Some(sent.into());
++                }
++            }
+             o.session_file
+                 .take()
+                 .filter(|p| !p.is_empty())
