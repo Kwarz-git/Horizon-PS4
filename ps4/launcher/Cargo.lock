@@ -1263,6 +1263,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-fast-platform"
+version = "0.1.15"
+dependencies = [
+ "anyhow",
+ "futures",
+ "gpui-fast",
+ "gpui-fast-wgpu",
+ "raw-window-handle",
+ "uuid",
+]
+
+[[package]]
 name = "gpui-fast-wgpu"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1878,13 +1890,8 @@ dependencies = [
 name = "launcher"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "futures",
  "gpui-fast",
- "gpui-fast-wgpu",
- "log",
- "raw-window-handle",
- "uuid",
+ "gpui-fast-platform",
 ]
 
 [[package]]

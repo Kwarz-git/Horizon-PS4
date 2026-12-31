@@ -1,9 +1,8 @@
 //! The first screen of the PS4 launcher: proves the desktop launcher's interface library draws
 //! and takes input on the console.
-mod ps4;
 
 use gpui::{
-    div, prelude::*, px, rgb, App, Application, Context, FontWeight, MouseButton, Point, Pixels,
+    div, prelude::*, px, rgb, App, Context, FontWeight, MouseButton, Point, Pixels,
     Window, WindowOptions,
 };
 use std::borrow::Cow;
@@ -43,7 +42,7 @@ impl Render for Home {
                         this.clicks += 1;
                         eprintln!("launcher: clicked {name}");
                         if name == "Play" {
-                            this.error = Some(ps4::start_game()).filter(|&code| code != 0);
+                            this.error = Some(gpui_platform::start_game()).filter(|&code| code != 0);
                         }
                         cx.notify();
                     }),
@@ -102,7 +101,7 @@ impl Render for Home {
 }
 
 fn main() {
-    Application::with_platform(ps4::Ps4Platform::new()).run(|cx: &mut App| {
+    gpui_platform::application().run(|cx: &mut App| {
         let fonts: [&[u8]; 2] = [
             include_bytes!("../../horizon/work/crates/horizon-theme/fonts/Geist-Regular.ttf"),
             include_bytes!("../../horizon/work/crates/horizon-theme/fonts/Geist-SemiBold.ttf"),

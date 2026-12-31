@@ -1,0 +1,23 @@
+# Stands in for gpui-fast-platform, which has no PS4 backend: same name, same two entry points, so
+# that the desktop launcher builds against it unchanged.
+[package]
+name = "gpui-fast-platform"
+version = "0.1.15"
+edition = "2021"
+
+[lib]
+name = "gpui_platform"
+
+# Asked for by the desktop launcher; they choose desktop backends and mean nothing here.
+[features]
+wayland = []
+x11 = []
+font-kit = []
+
+[dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.15", features = ["bench-support"] }
+gpui_wgpu = { package = "gpui-fast-wgpu", version = "=0.1.15" }
+raw-window-handle = "0.6"
+anyhow = "1"
+futures = "0.3"
+uuid = "1"

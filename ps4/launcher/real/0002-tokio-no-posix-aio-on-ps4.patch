@@ -1,0 +1,11 @@
+--- a/third_party/tokio/src/io/mod.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/third_party/tokio/src/io/mod.rs	2026-12-31 11:57:05.468748730 +0000
+@@ -242,7 +242,7 @@
+ 
+ // The bsd module can't be build on Windows, so we completely ignore it, even
+ // when building documentation.
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_vendor = "scei")))]
+ cfg_aio! {
+     /// BSD-specific I/O types.
+     pub mod bsd {

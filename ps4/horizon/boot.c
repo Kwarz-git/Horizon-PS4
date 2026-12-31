@@ -648,3 +648,19 @@ int __wrap_main(int argc, char **argv) {
     say("boot: main returned %d", code);
     return code;
 }
+
+/* The launcher's trash library (moving a deleted world there) lists the mounts; the console shows
+ * a program none. */
+int ps4_no_mounts(void *mounts, int flags) {
+    (void)mounts;
+    (void)flags;
+    return 0;
+}
+
+/* musl's walk of the program's headers reads what the console does not give a program: it
+ * crashed in a backtrace, hiding the error being reported. */
+int __wrap_dl_iterate_phdr(void *callback, void *data) {
+    (void)callback;
+    (void)data;
+    return 0;
+}

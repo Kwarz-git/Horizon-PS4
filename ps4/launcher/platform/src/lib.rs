@@ -1,5 +1,15 @@
 //! GPUI on the PS4: one full-screen window on the TV, the controller as a mouse.
 
+/// What gpui-fast-platform offers on a desktop.
+pub fn application() -> gpui::Application {
+    gpui::Application::with_platform(Ps4Platform::new())
+}
+
+/// Likewise.
+pub fn current_platform(_headless: bool) -> Rc<dyn Platform> {
+    Ps4Platform::new()
+}
+
 use anyhow::Result;
 use futures::channel::oneshot;
 use gpui::*;
