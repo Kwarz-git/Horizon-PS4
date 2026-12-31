@@ -24,7 +24,33 @@ unsafe extern "C" {
     fn sceKernelMprotect(at: *const c_void, length: usize, protection: c_int) -> c_int;
 }
 
+// The system's thread-local storage, which the game only imports: a mod reaches it through
+// these, whose addresses modpack.py knows.
+macro_rules! imports {
+    ($($export:ident => $name:ident($($arg:ident),*);)*) => {
+        #[allow(clashing_extern_declarations)]
+        unsafe extern "C" {
+            $(fn $name($($arg: usize),*) -> usize;)*
+        }
+        $(#[unsafe(no_mangle)]
+        unsafe extern "C" fn $export($($arg: usize),*) -> usize {
+            unsafe { $name($($arg),*) }
+        })*
+        fn keep_imports() {
+            $(std::hint::black_box($export as *const ());)*
+        }
+    };
+}
+
+imports! {
+    horizon_ps4_import_pthread_getspecific => pthread_getspecific(key);
+    horizon_ps4_import_pthread_setspecific => pthread_setspecific(key, value);
+    horizon_ps4_import_pthread_key_create => pthread_key_create(key, destructor);
+    horizon_ps4_import_pthread_key_delete => pthread_key_delete(key);
+}
+
 pub fn load_all() {
+    keep_imports();
     let Ok(entries) = std::fs::read_dir(FOLDER) else {
         return;
     };

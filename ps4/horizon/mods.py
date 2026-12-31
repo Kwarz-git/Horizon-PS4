@@ -11,11 +11,15 @@ the functions they call.
 
 Writes work/crates/horizon-ps4-mods, which the game calls before it starts.
 """
+import hashlib
+import io
 import json
 import re
 import shutil
 import sys
 import tomllib
+import urllib.request
+import zipfile
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -39,10 +43,31 @@ def mods(listed):
         yield folder, own.is_dir()
 
 
+def catalogue():
+    """The mods of mods/registry.txt, downloaded once into work/registry-mods."""
+    for line in (here / "mods" / "registry.txt").read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        ident, url, digest = line.split("\t")
+        if not re.fullmatch(r"[a-z0-9_]+", ident) or not url.startswith("https://"):
+            fail(f"{ident}: not a mod of the list")
+        folder = work / "registry-mods" / ident
+        mark = folder / ".sha256"
+        if not (mark.is_file() and mark.read_text() == digest):
+            data = urllib.request.urlopen(url, timeout=60).read()
+            if hashlib.sha256(data).hexdigest() != digest:
+                fail(f"{ident}: the download is not the file the list names")
+            shutil.rmtree(folder, ignore_errors=True)
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                archive.extractall(folder)  # ZipFile keeps every name inside the folder
+            mark.write_text(digest)
+        yield folder, True
+
+
 shutil.rmtree(out, ignore_errors=True)
 (out / "src").mkdir(parents=True)
 dependencies, registrations, kept = [], [], []
-listed = [(*m, False) for m in mods("mods.txt")] + [(*m, True) for m in mods("loadable.txt")]
+listed = [(*m, False) for m in mods("mods.txt")] + [(*m, True) for m in [*mods("loadable.txt"), *catalogue()]]
 for folder, external, loadable in listed:
     text = (folder / "horizon-mod.toml").read_text()
     manifest = tomllib.loads(text)
@@ -59,11 +84,17 @@ for folder, external, loadable in listed:
         copy = out / "mods" / ident
         shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("target", "Cargo.lock"))
         manifest_file = (copy / "Cargo.toml").read_text()
+        # Its tests' dependencies name the SDK where the launcher puts it: left out.
+        manifest_file = re.sub(r"(?ms)^\[dev-dependencies\].*?(?=^\[|\Z)", "", manifest_file)
         manifest_file, found = re.subn(
-            r"(?m)^mod_api\s*=.*$",
-            'mod_api = { package = "horizon-mod-api", path = "../../../horizon-mod-api" }',
+            r"(?m)^(mod_api|horizon-mod-api)\s*=.*$",
+            # Under its own name the crate keeps its library's: a `package =` would rename it.
+            lambda m: ('mod_api = { package = "horizon-mod-api", ' if m[1] == "mod_api" else "horizon-mod-api = { ")
+            + 'path = "../../../horizon-mod-api" }',
             manifest_file,
         )
+        # The console makes no dynamic library: a mod is linked into its file by modpack.py.
+        manifest_file = re.sub(r"(?m)^crate-type\s*=.*\n", "", manifest_file)
         if found != 1:
             fail(f"{ident}: its Cargo.toml needs one line starting with `mod_api =`")
         (copy / "Cargo.toml").write_text(manifest_file.split("\n[workspace]")[0] + "\n")

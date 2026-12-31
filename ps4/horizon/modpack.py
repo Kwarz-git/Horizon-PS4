@@ -116,6 +116,8 @@ def main():
                 relocations.append((where, 0, value + addend))
             elif symbol in addresses:
                 relocations.append((where, 1, addresses[symbol] + addend))
+            elif f"horizon_ps4_import_{symbol}" in addresses:  # what the game only imports
+                relocations.append((where, 1, addresses[f"horizon_ps4_import_{symbol}"] + addend))
             elif binding != 2:  # a weak one may stay empty
                 missing.append(symbol)
     if missing:
