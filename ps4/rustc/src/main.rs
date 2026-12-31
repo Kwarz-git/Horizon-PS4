@@ -76,6 +76,28 @@ fn unpack(from: &str, to: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
+/// Turns the compiled objects into the file the game loads. link.txt: the game's symbols,
+/// its mark, the mod's entry function, the file to write, then the objects.
+fn convert() -> Result<String, String> {
+    let read = |path: &str| std::fs::read(path).map_err(|e| format!("{path}: {e}"));
+    let text = |path: &str| read(path).map(|d| String::from_utf8_lossy(&d).into_owned());
+    let list = text("/data/rustc-test/link.txt")?;
+    let [symbols, token, entry, out, objects @ ..] = &list.split_whitespace().collect::<Vec<_>>()[..] else {
+        return Err("link.txt is incomplete".into());
+    };
+    let game = text(symbols)?
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .filter_map(|(a, n)| Some((n.to_owned(), u64::from_str_radix(a, 16).ok()?)))
+        .collect();
+    let objects = objects.iter().map(|o| read(o)).collect::<Result<Vec<_>, _>>()?;
+    let objects: Vec<&[u8]> = objects.iter().map(Vec::as_slice).collect();
+    let file = hps4_link::link(&objects, &game, token, entry)?;
+    std::fs::create_dir_all(std::path::Path::new(out).parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(out, file).map_err(|e| format!("{out}: {e}"))?;
+    Ok(out.to_string())
+}
+
 /// The mods' macros, which the compiler cannot load from a library here.
 fn add_macros() {
     // Both sides of the bridge are the same source built twice: the compiler's copy and the
@@ -98,21 +120,30 @@ fn main() {
     eprintln!("start");
     let carried = "/app0/rustc-data.bin";
     if std::path::Path::new(carried).is_file() {
+        // Libraries of an earlier test must not be found beside this one's.
+        for old in ["sysroot", "deps", "mod", "shim"] {
+            let _ = std::fs::remove_dir_all(format!("/data/rustc-test/{old}"));
+        }
         eprintln!("unpack: {:?}", unpack(carried, std::path::Path::new("/data/rustc-test")));
     }
     let began = std::time::Instant::now();
     let args = |list: &str| list.split(' ').map(str::to_owned).collect::<Vec<_>>();
-    // The command is read from a file, one argument a line, to change it without a rebuild.
-    let command = std::fs::read_to_string("/data/rustc-test/command.txt").unwrap_or_default();
-    let command = command.lines().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
-    for line in ["rustc -vV", command.as_str()] {
-
+    // The commands are read from a file: one argument or several a line, a blank line between
+    // two commands.
+    let commands = std::fs::read_to_string("/data/rustc-test/command.txt").unwrap_or_default();
+    for command in std::iter::once("rustc -vV").chain(commands.split("\n\n")) {
+        let line = command.split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.is_empty() {
+            continue;
+        }
         eprintln!("> {line}");
-        rustc_driver_impl::run_compiler(&args(line), &mut WithCranelift);
+        rustc_driver_impl::run_compiler(&args(&line), &mut WithCranelift);
         eprintln!("done after {:.1} s", began.elapsed().as_secs_f32());
     }
-    let size = std::fs::metadata("/data/rustc-test/test.o").map(|m| m.len());
-    eprintln!("test.o: {size:?}");
+    match convert() {
+        Ok(out) => eprintln!("mod written: {out} after {:.1} s", began.elapsed().as_secs_f32()),
+        Err(why) => eprintln!("mod not written: {why}"),
+    }
     eprintln!("finished");
     // The program stays until it is closed: a console program that returns shows an error.
     loop {

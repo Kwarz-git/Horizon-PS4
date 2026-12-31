@@ -6,6 +6,7 @@ edition = "2024"
 [workspace]
 
 [dependencies]
+hps4-link = { path = "link" }
 rustc_metadata = { path = "compiler/rustc_metadata" }
 rustc_proc_macro = { path = "compiler/rustc_proc_macro" }
 horizon_mod_api_macros = { path = "macros" }
