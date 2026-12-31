@@ -2796,6 +2796,22 @@ index a1371729..d3cbf2ac 100644
              // A failure is a card: what happened as its title, the plain reason, the actions.
              let middle = match &failed {
                  Some((what, why, _)) => div().pt(px(24.)).child(
+diff --git a/launcher/src/frame.rs b/launcher/src/frame.rs
+index 889576cf..de984fc6 100644
+--- a/launcher/src/frame.rs
++++ b/launcher/src/frame.rs
+@@ -1090,6 +1090,11 @@ impl Launcher {
+                     .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
+                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                         this.start_sign_in();
++                        // PS4: no browser opens, so the code to type is shown, in Settings.
++                        if cfg!(target_vendor = "scei") {
++                            this.settings_query.set(String::new());
++                            this.go(Page::Settings);
++                        }
+                         cx.notify();
+                     })),
+                 &t,
 diff --git a/launcher/src/launcher_messages.rs b/launcher/src/launcher_messages.rs
 index 2a5e70f3..1982b6f0 100644
 --- a/launcher/src/launcher_messages.rs

@@ -1,0 +1,25 @@
+diff --git a/crates/horizon-client/src/mod_content/load_conditions.rs b/crates/horizon-client/src/mod_content/load_conditions.rs
+index 47def786..0d702749 100644
+--- a/crates/horizon-client/src/mod_content/load_conditions.rs
++++ b/crates/horizon-client/src/mod_content/load_conditions.rs
+@@ -726,6 +726,20 @@ pub fn resource_root_with_conditions(
+             || !m.content.vanilla_shapes.is_empty()
+     });
+     if inventory.is_empty() && !has_content {
++        #[cfg(target_vendor = "scei")]
++        let _ = fs::remove_file(base.join(horizon_mod_package::enabled::MARKER));
++        return Ok(base.to_owned());
++    }
++    // PS4: the console makes no symbolic links, which a root of its own is made of. Mods that
++    // are only code change no resource: the base is their root, with the list of them in it.
++    #[cfg(target_vendor = "scei")]
++    if !has_content {
++        fs::write(
++            base.join(horizon_mod_package::enabled::MARKER),
++            serde_json::to_vec(inventory)?,
++        )?;
++        fs::write(base.join(super::GENERATED_FILES), b"[]")?;
++        fs::write(base.join(super::JAR_INPUTS), b"[]")?;
+         return Ok(base.to_owned());
+     }
+     let mut stamp = stamp(base, jar_store, mods, inventory)?;
