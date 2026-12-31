@@ -30,6 +30,24 @@ extern "C" {
     fn scePadReadState(handle: i32, data: *mut u8) -> i32;
 }
 
+#[cfg(target_vendor = "scei")]
+#[link(name = "SceSystemService")]
+extern "C" {
+    fn sceSystemServiceLoadExec(path: *const u8, arguments: *const *const u8) -> i32;
+}
+
+/// Replaces the launcher with the game, which the package carries. Returns only the console's
+/// error code, or zero while the console is about to do it.
+pub fn start_game() -> i32 {
+    eprintln!("launcher: starting the game");
+    // SAFETY: a terminated path and an empty, terminated argument list.
+    let result = unsafe {
+        sceSystemServiceLoadExec(c"/app0/client.bin".as_ptr().cast(), [std::ptr::null()].as_ptr())
+    };
+    eprintln!("launcher: sceSystemServiceLoadExec = {result:#x}");
+    result
+}
+
 #[cfg(not(target_vendor = "scei"))]
 use host_pad::*;
 /// A scripted controller, to run the platform on a PC (`host-test.sh`): the cursor moves up to
@@ -38,6 +56,9 @@ use host_pad::*;
 mod host_pad {
     use std::sync::atomic::{AtomicU32, Ordering};
     static READS: AtomicU32 = AtomicU32::new(0);
+    pub unsafe fn sceSystemServiceLoadExec(_: *const u8, _: *const *const u8) -> i32 {
+        0
+    }
     pub unsafe fn sceUserServiceInitialize(_: *const u8) -> i32 {
         0
     }

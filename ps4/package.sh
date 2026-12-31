@@ -26,6 +26,14 @@ llvm-strip-18 --strip-debug "$elf"
 [ "$(llvm-readelf-18 -lW "$out/$name.oelf" | grep -cE '^ *LOAD .* RW ')" = 1 ] ||
     { echo "$name.oelf: expected one writable segment" >&2; exit 1; }
 
+# GAME: a second program, carried as client.bin for the first one to start.
+extra=""
+if [ -n "${GAME:-}" ]; then
+    "$OPENORBIS/bin/linux/create-fself" -in="$GAME" -out="$out/client.oelf" \
+        --eboot "$out/client.bin" --paid 0x3800000000000011
+    extra=client.bin
+fi
+
 # Modules every package carries: they come from the SDK and are not kept in this repository.
 sample="$OPENORBIS/samples/hello_world"
 cp "$sample"/sce_module/*.prx "$out/sce_module/"
@@ -50,6 +58,6 @@ set_entry VERSION Utf8 8 1.00
 
 cd "$out"
 "$OPENORBIS/bin/linux/create-gp4" -out pkg.gp4 --content-id="$content_id" --files \
-    "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $(echo sce_module/*.prx)"
+    "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $extra $(echo sce_module/*.prx)"
 "$tool" pkg_build pkg.gp4 .
 ls -l "$out/$content_id.pkg"

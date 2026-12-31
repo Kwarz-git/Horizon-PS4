@@ -18,6 +18,8 @@ struct Home {
     cursor: Point<Pixels>,
     chosen: Option<&'static str>,
     clicks: u32,
+    /// Why the console did not start the game.
+    error: Option<i32>,
 }
 
 impl Render for Home {
@@ -40,11 +42,18 @@ impl Render for Home {
                         this.chosen = Some(name);
                         this.clicks += 1;
                         eprintln!("launcher: clicked {name}");
+                        if name == "Play" {
+                            this.error = Some(ps4::start_game()).filter(|&code| code != 0);
+                        }
                         cx.notify();
                     }),
                 )
         };
         let said = match self.chosen {
+            _ if self.error.is_some() => {
+                format!("The console did not start the game: {:#x}", self.error.unwrap_or(0))
+            }
+            Some("Play") => "Starting the game...".into(),
             Some(name) => format!("{name}: click #{}", self.clicks),
             None => "Left stick: cursor    Cross: click    Options: quit".into(),
         };
@@ -106,6 +115,7 @@ fn main() {
                 cursor: gpui::point(px(960.), px(800.)),
                 chosen: None,
                 clicks: 0,
+                error: None,
             })
         });
         match opened {
