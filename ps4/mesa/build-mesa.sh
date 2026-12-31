@@ -30,6 +30,11 @@ fi
 # The patches log under another port's folder.
 grep -rl '/data/Crema/gpu' "$work/mesa/src" | xargs -r sed -i 's#/data/Crema/gpu#/data/horizon_gpu#g'
 
+# The hang report needs the first unfinished submission's commands. The CPU had run more than 100
+# submissions past it when a hang was noticed, and only 16 were kept.
+sed -i 's/} recent\[16\];/} recent[256];/' "$work/mesa/src/amd/common/ac_ps4_drm.c"
+grep -q '} recent\[256\];' "$work/mesa/src/amd/common/ac_ps4_drm.c"
+
 export CLANG_VER=18 PSB="$work" PS4_SYSROOT="$work/sysroot" PS4_KIT="$work/ps4-kit"
 bash "$work/ps4-kit/toolchain/prepare-sysroot.sh" > "$work/sysroot.log" 2>&1 ||
     { tail -20 "$work/sysroot.log"; exit 1; }
