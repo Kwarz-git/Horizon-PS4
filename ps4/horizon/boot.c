@@ -632,6 +632,14 @@ static void leave(void) {
         for (;;) sleep(1);
 }
 
+long read(int fd, void *buffer, size_t size);
+long write(int fd, const void *buffer, size_t size);
+long lseek(int fd, long offset, int whence);
+int ftruncate(int fd, long length);
+int unlink(const char *path);
+int rename(const char *from, const char *to);
+#include "files.h"
+
 int __wrap_main(int argc, char **argv) {
     report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
     say("boot: report open (fd %d)", report);

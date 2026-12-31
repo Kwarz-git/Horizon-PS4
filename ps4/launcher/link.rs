@@ -7,6 +7,7 @@ fn link_console(ps4: &std::path::Path) {
     let mesa = link_radv();
     build_presenter(&mesa);
     let source = ps4.join("horizon/boot.c");
+    println!("cargo:rerun-if-changed={}", ps4.join("horizon/files.h").display());
     println!("cargo:rerun-if-changed={}", source.display());
     let object = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("boot.o");
     let status = std::process::Command::new("clang-18")
