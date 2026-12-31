@@ -17,6 +17,14 @@ pub fn make_all(compile: &mut dyn FnMut(&[String]) -> bool) {
     find(Path::new("/data/horizon"), 0, &mut found);
     found.sort();
     eprintln!("{} installed mod(s)", found.len());
+    found.retain(|package| {
+        let off = turned_off(package);
+        if off {
+            eprintln!("{}: turned off in the launcher", package.display());
+        }
+        !off
+    });
+    remove_others(&found);
     for package in found {
         let shown = package.display().to_string();
         let began = std::time::Instant::now();
@@ -47,6 +55,35 @@ fn find(folder: &Path, depth: u32, found: &mut Vec<PathBuf>) {
             && !["assets", "libraries", "modkit", "saves", "logs"].iter().any(|skip| entry.file_name() == *skip)
         {
             find(&path, depth + 1, found);
+        }
+    }
+}
+
+/// Whether `horizon-mods.txt`, beside the folder of installed mods, says `mod.<id>:false`.
+fn turned_off(package: &Path) -> bool {
+    let (Some(list), Some(id)) = (package.parent().and_then(Path::parent), package.file_stem()) else {
+        return false;
+    };
+    let key = format!("mod.{}", id.to_string_lossy());
+    std::fs::read_to_string(list.join("horizon-mods.txt")).is_ok_and(|text| {
+        text.lines().filter_map(|line| line.split_once(':')).any(|(k, v)| k.trim() == key && v.trim() == "false")
+    })
+}
+
+/// The game loads every file of `OUT`: those of mods no longer installed (or turned off) go.
+fn remove_others(wanted: &[PathBuf]) {
+    let Ok(entries) = std::fs::read_dir(OUT) else {
+        return;
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if path.extension().is_some_and(|e| e == "hps4")
+            && !wanted.iter().any(|package| package.file_stem() == path.file_stem())
+        {
+            match std::fs::remove_file(&path) {
+                Ok(()) => eprintln!("{}: removed, the mod is no longer installed", path.display()),
+                Err(why) => eprintln!("{}: not removed: {why}", path.display()),
+            }
+            let _ = std::fs::remove_file(path.with_extension("from"));
         }
     }
 }
