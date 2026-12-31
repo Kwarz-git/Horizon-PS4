@@ -8,7 +8,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifndef REPORT
 #define REPORT "/data/horizon_client.txt"
+#endif
 #define HOME "/data/horizon"
 
 /* libkernel and libc */
