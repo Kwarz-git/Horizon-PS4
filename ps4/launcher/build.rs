@@ -3,6 +3,10 @@
 include!("../mesa/link.rs");
 
 fn main() {
+    // On a PC (`host-test.sh`), the system's own Vulkan driver and no boot shim.
+    if std::env::var("CARGO_CFG_TARGET_VENDOR").as_deref() != Ok("scei") {
+        return;
+    }
     let mesa = link_radv();
     build_presenter(&mesa);
     let source = "../horizon/boot.c";

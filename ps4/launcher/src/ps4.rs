@@ -16,16 +16,55 @@ use std::{
 const WIDTH: i32 = 1920;
 const HEIGHT: i32 = 1080;
 
+#[cfg(target_vendor = "scei")]
 #[link(name = "SceUserService")]
 extern "C" {
     fn sceUserServiceInitialize(parameters: *const u8) -> i32;
     fn sceUserServiceGetInitialUser(user: *mut i32) -> i32;
 }
+#[cfg(target_vendor = "scei")]
 #[link(name = "ScePad")]
 extern "C" {
     fn scePadInit() -> i32;
     fn scePadOpen(user: i32, kind: i32, index: i32, parameters: *const u8) -> i32;
     fn scePadReadState(handle: i32, data: *mut u8) -> i32;
+}
+
+#[cfg(not(target_vendor = "scei"))]
+use host_pad::*;
+/// A scripted controller, to run the platform on a PC (`host-test.sh`): the cursor moves up to
+/// the buttons, clicks, then presses Options.
+#[cfg(not(target_vendor = "scei"))]
+mod host_pad {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static READS: AtomicU32 = AtomicU32::new(0);
+    pub unsafe fn sceUserServiceInitialize(_: *const u8) -> i32 {
+        0
+    }
+    pub unsafe fn sceUserServiceGetInitialUser(_: *mut i32) -> i32 {
+        0
+    }
+    pub unsafe fn scePadInit() -> i32 {
+        0
+    }
+    pub unsafe fn scePadOpen(_: i32, _: i32, _: i32, _: *const u8) -> i32 {
+        1
+    }
+    pub unsafe fn scePadReadState(_: i32, data: *mut u8) -> i32 {
+        let read = READS.fetch_add(1, Ordering::Relaxed);
+        let buttons: u32 = match read {
+            60..70 | 90..100 => super::CROSS,
+            150.. => super::OPTIONS,
+            _ => 0,
+        };
+        let stick_y: u8 = if (10..24).contains(&read) { 40 } else { 128 };
+        // SAFETY: `data` has room for a whole pad state.
+        unsafe {
+            data.cast::<u32>().write(buttons);
+            data.add(4).cast::<[u8; 4]>().write([128, stick_y, 128, 128]);
+        }
+        0
+    }
 }
 
 const OPTIONS: u32 = 0x8;
@@ -359,8 +398,10 @@ impl Platform for Ps4Platform {
                 continue;
             };
             shared.cursor.set(pad.cursor);
-            // Taken out while called: a callback may register another.
-            if let Some(mut input) = shared.callbacks.borrow_mut().input.take() {
+            // Taken out while called: a callback may register another. Each borrow ends with its
+            // statement (in an `if let`, it would last the whole block).
+            let input = shared.callbacks.borrow_mut().input.take();
+            if let Some(mut input) = input {
                 for event in events {
                     input(event);
                 }

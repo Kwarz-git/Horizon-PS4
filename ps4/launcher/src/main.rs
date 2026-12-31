@@ -39,6 +39,7 @@ impl Render for Home {
                     cx.listener(move |this, _, _, cx| {
                         this.chosen = Some(name);
                         this.clicks += 1;
+                        eprintln!("launcher: clicked {name}");
                         cx.notify();
                     }),
                 )
