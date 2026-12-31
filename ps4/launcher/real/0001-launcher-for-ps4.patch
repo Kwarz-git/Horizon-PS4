@@ -2812,6 +2812,20 @@ index 889576cf..de984fc6 100644
                          cx.notify();
                      })),
                  &t,
+diff --git a/launcher/src/game_shader_api.rs b/launcher/src/game_shader_api.rs
+index b45be78c..5e0ae200 100644
+--- a/launcher/src/game_shader_api.rs
++++ b/launcher/src/game_shader_api.rs
+@@ -174,7 +174,8 @@ fn version_of(instance: &crate::instances::Instance) -> (Option<String>, Option<
+ /// that gave no answer before is asked again now ([`for_home`]).
+ fn of_game(tag: Option<String>, again: bool) -> (Vec<String>, Option<Game>) {
+     let own = || vec![horizon_shader_api::API.to_owned()];
+-    let Some(tag) = tag else {
++    // The console's game is built from the launcher's own sources, and cannot be asked.
++    let Some(tag) = tag.filter(|_| !cfg!(target_vendor = "scei")) else {
+         return (own(), None);
+     };
+     match asked_with(&tag, again, ask_game) {
 diff --git a/launcher/src/launcher_messages.rs b/launcher/src/launcher_messages.rs
 index 2a5e70f3..1982b6f0 100644
 --- a/launcher/src/launcher_messages.rs

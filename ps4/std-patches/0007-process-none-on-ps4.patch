@@ -1,0 +1,14 @@
+--- a/library/std/src/sys/process/unix/unix.rs	2026-12-31 21:20:56.941423531 +0000
++++ b/library/std/src/sys/process/unix/unix.rs	2026-12-31 21:20:57.003498882 +0000
+@@ -57,6 +57,11 @@
+         default: Stdio,
+         needs_stdin: bool,
+     ) -> io::Result<(Process, StdioPipes)> {
++        // The PS4 starts no programs: asking crashes the calling thread, so every start fails.
++        if cfg!(target_vendor = "scei") {
++            return Err(io::const_error!(ErrorKind::Unsupported, "the PS4 starts no programs"));
++        }
++
+         const CLOEXEC_MSG_FOOTER: [u8; 4] = *b"NOEX";
+ 
+         let envp = self.capture_env();
