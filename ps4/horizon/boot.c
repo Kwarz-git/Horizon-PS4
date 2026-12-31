@@ -80,6 +80,9 @@ static void notify(const char *text) {
     sceKernelSendNotificationRequest(0, request, sizeof request, 0);
 }
 
+/* For the Rust side: a message on the console's screen. */
+void horizon_notify(const char *text) { notify(text); }
+
 /* Logs `address` as `module+offset`; 0 if it is in no module's code. */
 static int locate(const char *label, uint64_t address) {
     static int handles[128];

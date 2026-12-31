@@ -1,0 +1,100 @@
+# Builds the PS4 package from scratch and publishes it as a release, which the launcher on the
+# console then downloads. A release is made when ps4/VERSION changes.
+name: release
+
+on:
+  push:
+    branches: [main, claude/optimistic-ramanujan-273a63]
+    paths: [ps4/VERSION, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1
+  # Smaller build folders: the runner's disk is short.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_RELEASE_DEBUG: 0
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+              /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af >/dev/null
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Stop if this version is already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(cat ps4/VERSION)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if gh release view "v$version" >/dev/null 2>&1; then
+              echo "v$version already exists: raise ps4/VERSION"; exit 1
+          fi
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 meson ninja-build python3-mako \
+              python3-yaml glslang-tools libdrm-dev flex bison ca-certificates
+
+      - name: Install Rust
+        run: rustup toolchain install 1.100.1 --profile minimal --component rust-src
+
+      - name: Get the OpenOrbis SDK and the OpenSSL its packager needs
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o oo.tgz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.2/v0.5.2.tar.gz
+          curl -fsSL -o openssl.tar.bz2 https://repo.anaconda.com/pkgs/main/linux-64/openssl-1.1.1w-h7f8727e_0.tar.bz2
+          sha256sum -c <<END
+          92457ea5cb4b5fe80ca45a578f7899458fec5634143c7091a605cde823941334  oo.tgz
+          dff9c10efc7a4c5d1ba05309cfda77de4453d3681edc432d1f229d96f2dcc7a4  openssl.tar.bz2
+          END
+          mkdir oo ssl
+          tar -xzf oo.tgz -C oo
+          tar -xjf openssl.tar.bz2 -C ssl
+          chmod +x oo/OpenOrbis/PS4Toolchain/bin/linux/*
+          echo "OPENORBIS=$RUNNER_TEMP/oo/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+          echo "SSL_LIB=$RUNNER_TEMP/ssl/lib" >> "$GITHUB_ENV"
+          echo "MESA_BUILD=$RUNNER_TEMP/mesa/build" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        id: mesa
+        with:
+          path: ${{ runner.temp }}/mesa
+          key: mesa-${{ hashFiles('ps4/mesa/build-mesa.sh') }}
+
+      - name: Build the graphics driver
+        if: steps.mesa.outputs.cache-hit != 'true'
+        run: ps4/mesa/build-mesa.sh "$RUNNER_TEMP/mesa"
+
+      - name: Build the game
+        run: |
+          ps4/horizon/fetch.sh
+          LD_LIBRARY_PATH="$SSL_LIB" ps4/horizon/package.sh
+          rm -rf ps4/horizon/work/target ps4/horizon/work/out/*.pkg
+
+      - name: Build the launcher and the package
+        run: |
+          cargo fetch --manifest-path ps4/horizon/work/launcher/Cargo.toml
+          LD_LIBRARY_PATH="$SSL_LIB" ps4/launcher/real/build.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pkg="Horizon-PS4-v$VERSION.pkg"
+          cp ps4/horizon/work/launcher/out/*.pkg "$pkg"
+          gh release create "v$VERSION" "$pkg" --target "$GITHUB_SHA" --title "Horizon for PS4, v$VERSION" \
+              --notes "Unofficial homebrew port of [Horizon](https://github.com/horizon-rust/horizon) (LGPL-3.0) to the PlayStation 4. Not affiliated with Mojang or Microsoft. No Minecraft files are included: you need your own copy of Minecraft: Java Edition. Source: this repository at this release's commit."

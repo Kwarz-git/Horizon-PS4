@@ -2880,6 +2880,28 @@ index f66a2cbb..15ea19ae 100644
          self.releases = Load::Loading;
          self.notes.clear();
          let tx = self.tx.clone();
+diff --git a/launcher/src/main.rs b/launcher/src/main.rs
+index 87d59777..9e80fda2 100644
+--- a/launcher/src/main.rs
++++ b/launcher/src/main.rs
+@@ -13,6 +13,8 @@ mod launcher_play;
+ mod launcher_render;
+ mod launcher_setup;
+ mod widgets;
++#[cfg(target_vendor = "scei")]
++mod ps4_update;
+ pub(crate) use widgets::*;
+ mod a11y;
+ mod agents_page;
+@@ -881,6 +883,8 @@ fn menus() -> Vec<Menu> {
+ mod startup;
+ 
+ fn main() {
++    #[cfg(target_vendor = "scei")]
++    ps4_update::start();
+     startup::run();
+ }
+ 
 diff --git a/launcher/src/mods_page.rs b/launcher/src/mods_page.rs
 index a8c1315d..51c24e70 100644
 --- a/launcher/src/mods_page.rs
@@ -2914,6 +2936,112 @@ index 3eff0b59..fb08aece 100644
              ))
              .with_safe_default_protocol_versions()
              .unwrap()
+diff --git a/launcher/src/ps4_update.rs b/launcher/src/ps4_update.rs
+new file mode 100644
+index 00000000..bd1c92d0
+--- /dev/null
++++ b/launcher/src/ps4_update.rs
+@@ -0,0 +1,100 @@
++//! PS4: fetches a newer package from the port's GitHub releases.
++//!
++//! The console's installer can't be driven from here: the package goes to `/data/pkg`, where
++//! GoldHEN's Package Installer lists it, and a notification says so.
++
++use std::ffi::CString;
++use std::fs;
++use std::io::{self, Read as _};
++use std::path::Path;
++use std::time::Duration;
++
++const LATEST: &str = "https://api.github.com/repos/Kwarz-git/Horizon-PS4/releases/latest";
++const FOLDER: &str = "/data/pkg";
++
++unsafe extern "C" {
++    fn horizon_notify(text: *const std::ffi::c_char);
++}
++
++fn notify(text: &str) {
++    if let Ok(text) = CString::new(text) {
++        // SAFETY: a terminated string, copied before the call returns.
++        unsafe { horizon_notify(text.as_ptr()) }
++    }
++}
++
++/// Looks for an update in the background. A build without a release number never does.
++pub fn start() {
++    let Some(mine) = option_env!("HORIZON_PS4_VERSION").and_then(|v| v.parse::<u32>().ok()) else {
++        return;
++    };
++    std::thread::spawn(move || {
++        if let Err(why) = check(mine) {
++            eprintln!("launcher: update: {why}");
++        }
++    });
++}
++
++fn get(url: &str) -> Result<ureq::Response, String> {
++    let builder = ureq::AgentBuilder::new()
++        .timeout_connect(Duration::from_secs(20))
++        .timeout_read(Duration::from_secs(60));
++    horizon_launcher::proxy::agent(builder, url)
++        .build()
++        .get(url)
++        .set("User-Agent", "horizon-ps4")
++        .call()
++        .map_err(|e| e.to_string())
++}
++
++fn check(mine: u32) -> Result<(), String> {
++    let release: serde_json::Value = match get(LATEST) {
++        Ok(r) => serde_json::from_reader(r.into_reader().take(1 << 20)).map_err(|e| e.to_string())?,
++        Err(e) => return Err(e),
++    };
++    let number = release["tag_name"]
++        .as_str()
++        .and_then(|t| t.strip_prefix('v'))
++        .and_then(|t| t.parse::<u32>().ok())
++        .ok_or("the latest release has no version number")?;
++    if number <= mine {
++        eprintln!("launcher: update: version {mine} is the latest");
++        return Ok(());
++    }
++    let asset = release["assets"]
++        .as_array()
++        .and_then(|a| {
++            a.iter()
++                .find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(".pkg")))
++        })
++        .ok_or("the latest release has no package")?;
++    let url = asset["browser_download_url"]
++        .as_str()
++        .filter(|u| u.starts_with("https://github.com/Kwarz-git/Horizon-PS4/"))
++        .ok_or("the package has no address")?;
++    let size = asset["size"].as_u64().ok_or("the package has no size")?;
++
++    fs::create_dir_all(FOLDER).map_err(|e| e.to_string())?;
++    let path = Path::new(FOLDER).join(format!("Horizon-PS4-v{number}.pkg"));
++    if fs::metadata(&path).is_ok_and(|m| m.len() == size) {
++        notify(&format!(
++            "Horizon update v{number} is ready: install it with GoldHEN's Package Installer."
++        ));
++        return Ok(());
++    }
++    notify(&format!("Downloading Horizon update v{number}..."));
++    let part = path.with_extension("part");
++    let mut file = fs::File::create(&part).map_err(|e| e.to_string())?;
++    let got = io::copy(&mut get(url)?.into_reader().take(size + 1), &mut file)
++        .map_err(|e| e.to_string())?;
++    if got != size {
++        let _ = fs::remove_file(&part);
++        return Err(format!("downloaded {got} bytes of {size}"));
++    }
++    drop(file);
++    fs::rename(&part, &path).map_err(|e| e.to_string())?;
++    notify(&format!(
++        "Horizon update v{number} downloaded: install it with GoldHEN's Package Installer."
++    ));
++    Ok(())
++}
 diff --git a/launcher/src/widgets.rs b/launcher/src/widgets.rs
 index 823f8410..4c91aabb 100644
 --- a/launcher/src/widgets.rs

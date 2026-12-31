@@ -128,3 +128,14 @@ linker script leaves `.data.*` sections apart and the console then sees zeros, a
 `pthread_once` overflows the headers' 4-byte type. ps4-kit's program authority ID and
 authentication info must not be used here: with them `sceVideoOutOpen` crashed the console, with
 or without the driver linked. `--no-default-features` builds the screen test alone.
+
+## Releases and updates
+
+Raising the number in `ps4/VERSION` and pushing makes GitHub build the package from scratch and
+publish it as release `vN` (`.github/workflows/release.yml`). On a console, a launcher built that
+way looks for a newer release when it starts, downloads it to `/data/pkg` and says so; install it
+with GoldHEN's Package Installer.
+
+## Rust mods
+
+The console loads no libraries, so Rust mods are built into the game: see `horizon/mods/mods.txt`.

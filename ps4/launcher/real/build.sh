@@ -14,6 +14,7 @@ if [ ! -d "$work/third_party/tokio" ]; then
 fi
 export GAME="$work/out/horizon-client.elf"
 [ -f "$GAME" ] || { echo "no $GAME: run ../../horizon/package.sh first" >&2; exit 1; }
+export HORIZON_PS4_VERSION="$(cat "$ps4/VERSION")"
 export BIN=horizon-launcher ICON="$ps4/horizon/sce_sys/icon0.png" CARGO_ARGS="--bin horizon-launcher"
 # create-fself needs the symbols the launcher's own profile strips.
 export CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
