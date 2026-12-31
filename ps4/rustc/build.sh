@@ -13,7 +13,7 @@ if [ ! -d "$here/compiler" ]; then
     python3 "$here/macros.py" "$here/../horizon/work/crates/horizon-mod-api-macros" "$here/macros"
     patch -d "$here" -p1 --quiet < "$here/compiler.patch"
 fi
-export CFG_RELEASE=1.100.1 CFG_RELEASE_CHANNEL=stable CFG_VERSION="1.100.1 (20ddd0171 2026-11-25)"
+export PS4_UNWIND=1 CFG_RELEASE=1.100.1 CFG_RELEASE_CHANNEL=stable CFG_VERSION="1.100.1 (20ddd0171 2026-11-25)"
 export CFG_VER_HASH=20ddd01716a87c0fcf06ae4752d85a4abc15bcdf CFG_VER_DATE=2026-11-25 CFG_SHORT_COMMIT_HASH=20ddd0171
 export CFG_COMPILER_HOST_TRIPLE=x86_64-scei-freebsd RUSTC_INSTALL_BINDIR=bin CFG_LIBDIR_RELATIVE=lib
 # The sources come without the documentation tests some crates include: empty files do.

@@ -56,6 +56,9 @@ done
 # Cargo does not relink when only one of these changed: their hash is part of the command line.
 inputs="$(cat "$stubs/freebsd_shim.o" "$stubs/heap.o" "$stubs/link.x" | sha256sum | cut -c1-16)"
 flags+=(-C "link-arg=--defsym=ps4_inputs_$inputs=0")
+# The target aborts on a panic. A program that must catch one (the console's compiler: a compile
+# error is a panic) sets PS4_UNWIND, since cargo says nothing of its profile's unwinding.
+[ -z "${PS4_UNWIND:-}" ] || flags+=(-C panic=unwind)
 # Separated by 0x1f so that paths with spaces survive.
 CARGO_ENCODED_RUSTFLAGS="$(IFS=$'\x1f'; echo "${flags[*]}")"
 export CARGO_ENCODED_RUSTFLAGS
