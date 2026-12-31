@@ -3,7 +3,7 @@
 # The PS4 patches and the header fixes are ps4-kit's (https://github.com/iHaiDeeZ/ps4-kit, MIT),
 # applied to Mesa 26.0.8. Both are fetched at pinned commits.
 # Usage: OPENORBIS=/path/to/OpenOrbis/PS4Toolchain ./build-mesa.sh [work directory]
-# Needs: clang-18 lld-18 llvm-18 meson ninja python3-mako python3-yaml glslang-tools libdrm-dev flex bison
+# Needs: clang-18 lld-18 llvm-18 meson (1.4 or newer) ninja python3-mako python3-yaml glslang-tools libdrm-dev flex bison
 set -euo pipefail
 : "${OPENORBIS:?set OPENORBIS to the OpenOrbis PS4Toolchain directory (v0.5.2)}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -28,7 +28,7 @@ if [ "$(git -C "$work/mesa" rev-parse HEAD)" = "$MESA_COMMIT" ]; then
 fi
 
 # The patches log under another port's folder.
-grep -rl '/data/Crema/gpu' "$work/mesa/src" | xargs -r sed -i 's#/data/Crema/gpu#/data/horizon_gpu#g'
+{ grep -rl '/data/Crema/gpu' "$work/mesa/src" || true; } | xargs -r sed -i 's#/data/Crema/gpu#/data/horizon_gpu#g'
 
 # The hang report needs the first unfinished submission's commands. The CPU had run more than 100
 # submissions past it when a hang was noticed, and only 16 were kept.
