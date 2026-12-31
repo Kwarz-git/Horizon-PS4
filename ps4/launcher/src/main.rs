@@ -44,8 +44,8 @@ impl Render for Home {
                 )
         };
         let said = match self.chosen {
-            Some(name) => format!("{name} : clic n° {}", self.clicks),
-            None => "Stick gauche : curseur    Croix : cliquer    Options : quitter".into(),
+            Some(name) => format!("{name}: click #{}", self.clicks),
+            None => "Left stick: cursor    Cross: click    Options: quit".into(),
         };
         div()
             .size_full()
@@ -72,7 +72,7 @@ impl Render for Home {
                 div()
                     .flex()
                     .gap(px(24.))
-                    .child(button("Jouer", cx))
+                    .child(button("Play", cx))
                     .child(button("Versions", cx))
                     .child(button("Mods", cx)),
             )

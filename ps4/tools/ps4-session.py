@@ -39,7 +39,7 @@ def account():
         chosen = saved.get("selected")
         return next((a for a in accounts if a["uuid"] == chosen), accounts[0])
     except (OSError, ValueError, KeyError, IndexError):
-        sys.exit(f"Aucun compte trouvé dans {path}. Connecte-toi d'abord dans Horizon sur ce PC.")
+        sys.exit(f"No account found in {path}. Sign in to Horizon on this PC first.")
 
 
 def secrets(uuid):
@@ -49,20 +49,20 @@ def secrets(uuid):
             capture_output=True, text=True, timeout=60,
         )
     except FileNotFoundError:
-        sys.exit("Il manque secret-tool. Sur Arch : sudo pacman -S libsecret")
+        sys.exit("secret-tool is missing. It comes with libsecret (on Arch: sudo pacman -S libsecret).")
     except subprocess.TimeoutExpired:
-        sys.exit("Le trousseau n'a pas répondu. Déverrouille-le puis relance.")
+        sys.exit("The keyring did not answer. Unlock it and run this again.")
     try:
         return json.loads(found.stdout)
     except ValueError:
-        sys.exit("Le trousseau n'a pas la connexion de ce compte (le launcher l'a peut-être mise "
-                 "dans son fichier chiffré). Envoie-moi ce message, rien d'autre.")
+        sys.exit("The keyring has no sign-in for this account (the launcher may keep it in its "
+                 "encrypted file instead, which this script cannot read).")
 
 
 def session(who, kept, now):
     if kept.get("sign_in_required") or kept.get("minecraft_expires_at", 0) <= now + 300:
-        sys.exit("La session est expirée. Lance le jeu une fois depuis Horizon sur ce PC, "
-                 "ferme-le, puis relance ce script.")
+        sys.exit("The session expired. Start the game once from Horizon on this PC, close it, "
+                 "then run this again.")
     out = {"name": who["name"], "uuid": who["uuid"], "user_type": "msa",
            "access_token": kept["minecraft_token"]}
     if kept.get("xuid"):
@@ -72,7 +72,7 @@ def session(who, kept, now):
 
 def main():
     if len(sys.argv) != 2:
-        sys.exit("Usage : python3 ps4-session.py <adresse de la PS4>")
+        sys.exit("Usage: python3 ps4-session.py <PS4 address>")
     who = account()
     now = time.time()
     kept = secrets(who["uuid"])
@@ -83,10 +83,10 @@ def main():
             ftp.login()
             ftp.storbinary(f"STOR {TARGET}", io.BytesIO(body))
     except OSError as error:
-        sys.exit(f"Envoi impossible ({error}). Le serveur FTP de GoldHEN est-il activé ?")
+        sys.exit(f"Could not send ({error}). Is GoldHEN's FTP server on?")
     hours = (kept["minecraft_expires_at"] - now) / 3600
-    print(f"Envoyé. La PS4 jouera en tant que {who['name']} pendant environ {hours:.0f} h. "
-          "Relance le jeu sur la PS4.")
+    print(f"Sent. The PS4 will play as {who['name']} for about {hours:.0f} h. "
+          "Restart the game on the PS4.")
 
 
 if __name__ == "__main__":
