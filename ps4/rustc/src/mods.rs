@@ -277,17 +277,28 @@ macro_rules! power {
 power!(__powisf2, f32);
 power!(__powidf2, f64);
 
+// Without dividing: the game has no 128-bit division either.
+fn product(a: u128, b: u128) -> (u128, bool) {
+    let wide = |x: u64, y: u64| (x as u128).wrapping_mul(y as u128);
+    let (ah, al, bh, bl) = ((a >> 64) as u64, a as u64, (b >> 64) as u64, b as u64);
+    let (one, two, low) = (wide(ah, bl), wide(al, bh), wide(al, bl));
+    let high = (low >> 64).wrapping_add(one as u64 as u128).wrapping_add(two as u64 as u128);
+    let lost = (ah != 0 && bh != 0) || (one >> 64) != 0 || (two >> 64) != 0 || (high >> 64) != 0;
+    ((high << 64) | (low as u64 as u128), lost)
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn __rust_u128_mulo(a: u128, b: u128, overflow: &mut i32) -> u128 {
-    let product = a.wrapping_mul(b);
-    *overflow = (a != 0 && product / a != b) as i32;
-    product
+    let (value, lost) = product(a, b);
+    *overflow = lost as i32;
+    value
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn __rust_i128_mulo(a: i128, b: i128, overflow: &mut i32) -> i128 {
-    let product = a.wrapping_mul(b);
-    *overflow = (a != 0 && (product.wrapping_div(a) != b || (a == -1 && b == i128::MIN))) as i32;
-    product
+    let negative = (a < 0) != (b < 0);
+    let (value, lost) = product(a.unsigned_abs(), b.unsigned_abs());
+    *overflow = (lost || value > (i128::MAX as u128).wrapping_add(negative as u128)) as i32;
+    a.wrapping_mul(b)
 }
 "#;
