@@ -110,14 +110,15 @@ static void crashed(int signal, const uint8_t *information, const uint8_t *conte
     for (int i = 0, found = 0; i < 512 && found < 24; i++)
         found += locate("stack", ((const volatile uint64_t *)rsp)[i]);
     say("CRASH end");
-    notify("Horizon : plantage, details dans " REPORT);
+    notify("Horizon crashed, details in " REPORT);
     for (;;) sleep(1);
 }
 
+static void leave(void);
+/* The last thing of a normal end, after main returned or exit() was called. */
 static void ended(void) {
     say("boot: the program ends");
-    notify("Horizon : le programme s'est arrete, voir " REPORT);
-    sleep(5);
+    leave();
 }
 
 /* The console neither changes nor reports an application's working directory. The game sets one
@@ -634,7 +635,7 @@ static void leave(void) {
 int __wrap_main(int argc, char **argv) {
     report = open(REPORT, 0x1 /* O_WRONLY */ | 0x200 /* O_CREAT */ | 0x400 /* O_TRUNC */, 0666);
     say("boot: report open (fd %d)", report);
-    notify(report >= 0 ? "Horizon 1 : demarrage" : "Horizon 1 : impossible d'ecrire " REPORT);
+    if (report < 0) notify("Horizon cannot write " REPORT);
     struct action action = {crashed, 0x40 /* SA_SIGINFO */, {0}};
     /* SIGILL, SIGABRT, SIGFPE, SIGBUS, SIGSEGV, SIGSYS. */
     static const int signals[] = {4, 6, 8, 10, 11, 12};
@@ -651,7 +652,6 @@ int __wrap_main(int argc, char **argv) {
     sceKernelAvailableFlexibleMemorySize(&flexible);
     say("boot: %zu KiB of flexible memory free", flexible / 1024);
     say("boot: main (argc %d)", argc);
-    notify("Horizon 2 : preparation faite");
     atexit(ended);
     say("boot: built " __DATE__ " " __TIME__);
     say("boot: network library 0x%x", sceNetInit());
@@ -664,12 +664,11 @@ int __wrap_main(int argc, char **argv) {
     scePthreadAttrSetstacksize(&attributes, 4 * 1024 * 1024);
     int started = scePthreadCreate(&thread, &attributes, run_game, NULL, "game");
     if (started == 0)
-        notify("Horizon 3 : le jeu tourne"), scePthreadJoin(thread, NULL);
+        scePthreadJoin(thread, NULL);
     else
         say("boot: no thread for the game: 0x%x", started);
     int code = game.code;
     say("boot: main returned %d", code);
-    leave();
     return code;
 }
 
