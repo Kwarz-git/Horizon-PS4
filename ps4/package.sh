@@ -66,9 +66,6 @@ if [ -n "${EXTRA_FILE:-}" ]; then
     extra="$extra $(basename "$EXTRA_FILE")"
 fi
 
-cd "$out" && find "$(basename "$EXTRA_DIR")" -type f | sort | tr '\n' ' ')"
-fi
-
 cd "$out"
 "$OPENORBIS/bin/linux/create-gp4" -out pkg.gp4 --content-id="$content_id" --files \
     "eboot.bin cacert.pem sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png $extra $(echo sce_module/*.prx)"
