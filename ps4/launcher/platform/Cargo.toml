@@ -8,9 +8,13 @@ edition = "2021"
 [lib]
 name = "gpui_platform"
 
-# Asked for by the desktop launcher; they choose desktop backends and mean nothing here.
+# wayland, x11 and font-kit are asked for by the desktop launcher; they choose desktop backends and
+# mean nothing here.
 [features]
 wayland = []
+# The controller moves a cursor and clicks: for an app with no controller support of its own. The
+# desktop launcher has its own (gamepad.rs) and must not get both.
+pad-mouse = []
 x11 = []
 font-kit = []
 

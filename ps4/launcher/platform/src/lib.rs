@@ -1,4 +1,5 @@
-//! GPUI on the PS4: one full-screen window on the TV, the controller as a mouse.
+//! GPUI on the PS4: one full-screen window on the TV, and Options to quit. With `pad-mouse`, the
+//! controller is a mouse too.
 
 /// What gpui-fast-platform offers on a desktop.
 pub fn application() -> gpui::Application {
@@ -144,6 +145,9 @@ impl Pad {
         let pressed = buttons & !self.buttons;
         let released = self.buttons & !buttons;
         self.buttons = buttons;
+        if !cfg!(feature = "pad-mouse") {
+            return (events, pressed & OPTIONS != 0);
+        }
 
         // Past a dead zone, and faster the further the stick is pushed.
         let axis = |value: u8| {

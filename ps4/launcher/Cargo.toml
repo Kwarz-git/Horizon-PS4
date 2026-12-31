@@ -10,7 +10,7 @@ path = "src/main.rs"
 [dependencies]
 # The interface library Horizon's desktop launcher is written with, and its renderer.
 gpui = { package = "gpui-fast", version = "=0.1.15", features = ["bench-support"] }
-gpui_platform = { package = "gpui-fast-platform", path = "platform" }
+gpui_platform = { package = "gpui-fast-platform", path = "platform", features = ["pad-mouse"] }
 
 [patch.crates-io]
 wgpu-hal = { path = "third_party/wgpu-hal" }
