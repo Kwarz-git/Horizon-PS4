@@ -56,19 +56,37 @@ impl rustc_driver_impl::Callbacks for WithCranelift {
     }
 }
 
-/// The libraries and the mod travel in the package; the compiler works in /data.
-fn unpack(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let to = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            unpack(&entry.path(), &to)?;
-        } else {
-            std::io::copy(&mut std::fs::File::open(entry.path())?, &mut std::fs::File::create(to)?)?;
+/// The libraries and the mod travel in the package as one file (for each: the length of its
+/// name and of its content, the name, the content); the compiler works in /data.
+fn unpack(from: &str, to: &std::path::Path) -> std::io::Result<()> {
+    use std::io::Read;
+    let mut from = std::io::BufReader::new(std::fs::File::open(from)?);
+    loop {
+        let mut head = [0; 12];
+        match from.read_exact(&mut head) {
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
+            other => other?,
         }
+        let mut name = vec![0; u32::from_le_bytes(head[..4].try_into().unwrap()) as usize];
+        from.read_exact(&mut name)?;
+        let path = to.join(String::from_utf8_lossy(&name).as_ref());
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        let size = u64::from_le_bytes(head[4..].try_into().unwrap());
+        std::io::copy(&mut (&mut from).take(size), &mut std::fs::File::create(path)?)?;
     }
-    Ok(())
+}
+
+/// The mods' macros, which the compiler cannot load from a library here.
+fn add_macros() {
+    // Both sides of the bridge are the same source built twice: the compiler's copy and the
+    // library's have the same layout, as they do between a PC's compiler and a macro library.
+    let macros = unsafe {
+        std::mem::transmute::<
+            &'static [proc_macro::bridge::client::Client],
+            &'static [rustc_proc_macro::bridge::client::Client],
+        >(horizon_mod_api_macros::DECLS)
+    };
+    let _ = rustc_metadata::BUILTIN_MACROS.set(vec![("horizon_mod_api_macros", macros)]);
 }
 
 fn main() {
@@ -78,8 +96,8 @@ fn main() {
     LOG.store(log, Ordering::Relaxed);
     std::panic::set_hook(Box::new(|why| eprintln!("panic: {why}")));
     eprintln!("start");
-    let carried = std::path::Path::new("/app0/rustc-data");
-    if carried.is_dir() {
+    let carried = "/app0/rustc-data.bin";
+    if std::path::Path::new(carried).is_file() {
         eprintln!("unpack: {:?}", unpack(carried, std::path::Path::new("/data/rustc-test")));
     }
     let began = std::time::Instant::now();
