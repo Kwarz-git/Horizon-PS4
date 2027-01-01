@@ -16,12 +16,12 @@ index cde4468f..3d9e7761 100644
      matches!((held, named), (Ok(held), Ok(named)) if held == named)
  }
  
-+/// PS4: a file's handle can't be duplicated, so the open file and the name are compared as they are.
++/// PS4: a handle can't be duplicated and one game runs at a time: size and date tell the file.
 +#[cfg(target_vendor = "scei")]
 +fn is_same(file: &fs::File, name: &Path) -> bool {
-+    use std::os::unix::fs::MetadataExt;
++    let stamp = |m: fs::Metadata| (m.len(), m.modified().ok());
 +    matches!((file.metadata(), fs::metadata(name)),
-+        (Ok(held), Ok(named)) if held.dev() == named.dev() && held.ino() == named.ino())
++        (Ok(held), Ok(named)) if stamp(held.clone()) == stamp(named.clone()))
 +}
 +
  /// A shared hold on a root's lock file; `None` leaves only the in-process pin.
