@@ -1,5 +1,6 @@
 //! Rust's compiler as a console program, with Cranelift in place of LLVM: it makes the file the
-//! game loads for each Rust mod installed by the launcher (mods.rs), then starts the game.
+//! game loads for each Rust mod installed by the launcher (mods.rs), then starts the game. The
+//! launcher's package carries it: Play goes through it when a Rust mod is installed.
 //! What happened is in /data/horizon/modkit/log.txt.
 #![feature(proc_macro_internals)]
 #![allow(internal_features)]
@@ -134,6 +135,7 @@ fn main() {
     if std::path::Path::new(carried).is_file()
         && std::fs::read_to_string(kit.join("unpacked")).ok().as_deref() != Some(&stamp)
     {
+        notify("Horizon: getting the mod compiler ready (first time only).");
         for old in ["sysroot", "deps"] {
             let _ = std::fs::remove_dir_all(kit.join(old));
         }
@@ -142,15 +144,22 @@ fn main() {
             Err(e) => eprintln!("unpack: {e}"),
         }
     }
-    notify("Horizon: preparing your mods. The screen stays black, please wait.");
+    // Said at the first mod that has to be compiled: with none, the game starts without a word.
+    let mut compiled = false;
     let (ready, failed) = mods::make_all(&mut |args| {
+        if !std::mem::replace(&mut compiled, true) {
+            notify("Horizon: compiling your mods. The screen stays black, please wait.");
+        }
         rustc_driver_impl::catch_fatal_errors(|| rustc_driver_impl::run_compiler(args, &mut WithCranelift)).is_ok()
     });
     eprintln!("finished");
-    notify(&match failed {
-        0 => format!("Horizon: {ready} mod(s) ready. Close this app and play."),
-        _ => format!("Horizon: {ready} mod(s) ready, {failed} not supported yet. Close this app and play."),
-    });
+    // In the launcher's package the game follows; alone, the player closes the program.
+    let then = if std::path::Path::new("/app0/client.bin").is_file() { "Starting the game." } else { "Close this app and play." };
+    if failed > 0 {
+        notify(&format!("Horizon: {ready} mod(s) ready, {failed} not supported yet. {then}"));
+    } else if compiled {
+        notify(&format!("Horizon: {ready} mod(s) ready. {then}"));
+    }
     #[cfg(target_vendor = "scei")]
     if std::path::Path::new("/app0/client.bin").is_file() {
         // SAFETY: a terminated path and an empty, terminated argument list.

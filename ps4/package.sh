@@ -34,6 +34,13 @@ if [ -n "${GAME:-}" ]; then
     extra=client.bin
 fi
 
+# COMPILER: the mod compiler (rustc/), carried as compiler.bin; EXTRA_FILE is then its data.
+if [ -n "${COMPILER:-}" ]; then
+    "$OPENORBIS/bin/linux/create-fself" -in="$COMPILER" -out="$out/compiler.oelf" \
+        --eboot "$out/compiler.bin" --paid 0x3800000000000011
+    extra="$extra compiler.bin"
+fi
+
 # The console gives programs no list of certificate authorities: carry Mozilla's, as the build
 # machine has it (Debian and Ubuntu: the ca-certificates package).
 awk 1 /usr/share/ca-certificates/mozilla/*.crt >"$out/cacert.pem"

@@ -48,14 +48,15 @@ extern "C" {
     fn sceSystemServiceLoadExec(path: *const u8, arguments: *const *const u8) -> i32;
 }
 
-/// Replaces the launcher with the game, which the package carries. Returns only the console's
-/// error code, or zero while the console is about to do it.
-pub fn start_game() -> i32 {
-    eprintln!("launcher: starting the game");
+/// Replaces the launcher with the game, which the package carries; with `compile_first`, with
+/// the mod compiler, which starts the game when it is done. Returns only the console's error
+/// code, or zero while the console is about to do it.
+pub fn start_game(compile_first: bool) -> i32 {
+    let compiler = compile_first && Path::new("/app0/compiler.bin").is_file();
+    let program = if compiler { c"/app0/compiler.bin" } else { c"/app0/client.bin" };
+    eprintln!("launcher: starting {}", if compiler { "the mod compiler" } else { "the game" });
     // SAFETY: a terminated path and an empty, terminated argument list.
-    let result = unsafe {
-        sceSystemServiceLoadExec(c"/app0/client.bin".as_ptr().cast(), [std::ptr::null()].as_ptr())
-    };
+    let result = unsafe { sceSystemServiceLoadExec(program.as_ptr().cast(), [std::ptr::null()].as_ptr()) };
     eprintln!("launcher: sceSystemServiceLoadExec = {result:#x}");
     result
 }

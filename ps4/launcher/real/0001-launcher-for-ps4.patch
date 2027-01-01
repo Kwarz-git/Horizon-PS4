@@ -2840,7 +2840,7 @@ index a1371729..d3cbf2ac 100644
              let middle = match &failed {
                  Some((what, why, _)) => div().pt(px(24.)).child(
 diff --git a/launcher/src/blocks_settings.rs b/launcher/src/blocks_settings.rs
-index f0cacfb1..eba585f5 100644
+index f0cacfb1..a02f8427 100644
 --- a/launcher/src/blocks_settings.rs
 +++ b/launcher/src/blocks_settings.rs
 @@ -511,7 +511,9 @@ impl Launcher {
@@ -2849,7 +2849,7 @@ index f0cacfb1..eba585f5 100644
                  .children(build.then(|| tr("Registry dependencies are native code. Their build scripts and proc macros run during compilation, before the game starts.")))
 -                .children(horizon_launcher::rust_toolchain::installed().is_none().then(|| trf("Horizon will first download a compiler ({size}) to build them.", &[("size", &size)])))
 +                // The console downloads no compiler: the Rustc Test app is one.
-+                .children(cfg!(target_vendor = "scei").then(|| tr("After installing, run the Rustc Test app once: it builds them on this console.")))
++                .children(cfg!(target_vendor = "scei").then(|| tr("They are compiled on this console when you press Play.")))
 +                .children((!cfg!(target_vendor = "scei") && horizon_launcher::rust_toolchain::installed().is_none()).then(|| trf("Horizon will first download a compiler ({size}) to build them.", &[("size", &size)])))
                  .children(bytes.is_some().then(|| {
                      div().flex().flex_col().gap(px(4.))
@@ -3025,7 +3025,7 @@ index 6df8a7a5..7f35e1f8 100644
          crate::KEYBOARD.store(true, Ordering::Relaxed);
          match press {
 diff --git a/launcher/src/glass_home_mods.rs b/launcher/src/glass_home_mods.rs
-index 3da4b96c..c240b6cd 100644
+index 3da4b96c..e4cc8402 100644
 --- a/launcher/src/glass_home_mods.rs
 +++ b/launcher/src/glass_home_mods.rs
 @@ -567,6 +567,9 @@ impl Launcher {
@@ -3033,7 +3033,7 @@ index 3da4b96c..c240b6cd 100644
              }
              Some(_) if unbuilt.is_none() => (tr("Reading the mods…"), white(ink::QUIET)),
 +            Some(_) if unbuilt == Some(true) && cfg!(target_vendor = "scei") => {
-+                (tr("Run Rustc Test"), ui::warn())
++                (tr("Compiles on Play"), ui::warn())
 +            }
              Some(_) if unbuilt == Some(true) => (tr("Needs build"), ui::warn()),
              Some(_) => (tr("Ready"), ui::live()),
@@ -3061,10 +3061,10 @@ index 2a5e70f3..1982b6f0 100644
                          }
                          Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
 diff --git a/launcher/src/launcher_play.rs b/launcher/src/launcher_play.rs
-index 93ffe3c8..6f0e89c3 100644
+index 93ffe3c8..236fab0a 100644
 --- a/launcher/src/launcher_play.rs
 +++ b/launcher/src/launcher_play.rs
-@@ -524,6 +524,29 @@ impl Launcher {
+@@ -524,6 +524,35 @@ impl Launcher {
      }
  
      pub(crate) fn play(&mut self) {
@@ -3085,7 +3085,13 @@ index 93ffe3c8..6f0e89c3 100644
 +                }
 +                eprintln!("launcher: playing with the session already there: {why}");
 +            }
-+            let code = gpui_platform::start_game();
++            // As Build and play on a computer: with Rust mods installed (or files of removed
++            // ones to clear), the compiler runs first. It compiles only what changed.
++            let mods = self.mods.home();
++            let compile = !horizon_launcher::native_status::enabled(&mods).is_empty()
++                || std::fs::read_dir("/data/horizon/native-mods")
++                    .is_ok_and(|mut files| files.next().is_some());
++            let code = gpui_platform::start_game(compile);
 +            if code != 0 {
 +                self.client_error = Some(format!("The console did not start the game: {code:#x}").into());
 +            }
@@ -3154,7 +3160,7 @@ index 87d59777..9e80fda2 100644
  }
  
 diff --git a/launcher/src/mods_page.rs b/launcher/src/mods_page.rs
-index a8c1315d..3065c2bb 100644
+index a8c1315d..fad4fcb6 100644
 --- a/launcher/src/mods_page.rs
 +++ b/launcher/src/mods_page.rs
 @@ -1394,6 +1394,7 @@ impl Launcher {
@@ -3171,7 +3177,7 @@ index a8c1315d..3065c2bb 100644
                      if done.iter().any(|e| native_status::is_native_file(&e.file)) {
 +                        if cfg!(target_vendor = "scei") {
 +                            return Ok(trf(
-+                                "Installed {mods} into {instance}. Run Rustc Test to build it, then play.",
++                                "Installed {mods} into {instance}. It is compiled when you press Play.",
 +                                &[("mods", &mods), ("instance", &instance)],
 +                            ));
 +                        }
