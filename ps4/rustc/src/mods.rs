@@ -300,8 +300,8 @@ pub fn {entry}() -> BuiltinMod {{
     let objects: Vec<&[u8]> = objects.iter().map(Vec::as_slice).collect();
     let file = hps4_link::link(&objects, &game, token, &entry)?;
     if content {
-        let _ = std::fs::remove_dir_all(source.join("target"));
-        copy(&source, &beside)?;
+        let _ = std::fs::remove_dir_all(Path::new(&source).join("target"));
+        copy(Path::new(&source), &beside)?;
     }
     write(&out, &file)?;
     write(&note, from.as_bytes())?;
