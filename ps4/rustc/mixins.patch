@@ -1,0 +1,105 @@
+diff --git a/crates/horizon-mixins-core/src/index.rs b/crates/horizon-mixins-core/src/index.rs
+index 740c0dc..6e4cbc9 100644
+--- a/crates/horizon-mixins-core/src/index.rs
++++ b/crates/horizon-mixins-core/src/index.rs
+@@ -145,6 +145,72 @@ pub fn macro_attributes(attrs: &[Attribute]) -> bool {
+     })
+ }
+ 
++/// A console runs no programs: there, and where `HORIZON_MIXINS_NO_CARGO` is set, the workspace is
++/// read from its manifests instead of asked of Cargo.
++pub fn no_programs() -> bool {
++    cfg!(target_vendor = "scei") || std::env::var_os("HORIZON_MIXINS_NO_CARGO").is_some()
++}
++
++fn metadata(root: &Path) -> Result<cargo_metadata::Metadata> {
++    if no_programs() {
++        return read_manifests(root);
++    }
++        cargo_metadata::MetadataCommand::new()
++            .manifest_path(root.join("Cargo.toml"))
++            .no_deps()
++            .other_options(vec!["--offline".into(), "--locked".into()])
++            .exec()
++            .map_err(|e| Diagnostic::new("E_METADATA", e.to_string()))
++}
++
++/// The shape the launcher generates for patch crates: members with one library each at
++/// `src/lib.rs`, and no dependencies. Anything else is refused.
++fn read_manifests(root: &Path) -> Result<cargo_metadata::Metadata> {
++    let refuse = |what: &str| Diagnostic::new("E_METADATA", format!("without Cargo, {what}"));
++    let table = |path: &Path| -> Result<toml::Table> {
++        std::fs::read_to_string(path)
++            .map_err(io)?
++            .parse()
++            .map_err(|e: toml::de::Error| Diagnostic::new("E_METADATA", e.to_string()))
++    };
++    let workspace = table(&root.join("Cargo.toml"))?;
++    let members = workspace
++        .get("workspace")
++        .and_then(|w| w.get("members"))
++        .and_then(|m| m.as_array())
++        .ok_or_else(|| refuse("the root must list its members"))?;
++    let mut packages = Vec::new();
++    let mut ids = Vec::new();
++    for member in members {
++        let member = member.as_str().ok_or_else(|| refuse("a member must be a folder name"))?;
++        let dir = root.join(member);
++        let manifest = table(&dir.join("Cargo.toml"))?;
++        if manifest.keys().any(|k| !matches!(k.as_str(), "package" | "lib")) {
++            return Err(refuse("a member may only declare its package and library"));
++        }
++        let name = manifest
++            .get("package")
++            .and_then(|p| p.get("name"))
++            .and_then(|n| n.as_str())
++            .ok_or_else(|| refuse("a member needs a name"))?;
++        let id = format!("path+{name}");
++        ids.push(id.clone());
++        packages.push(serde_json::json!({
++            "name": name, "version": "0.0.0", "id": id, "dependencies": [], "features": {},
++            "manifest_path": dir.join("Cargo.toml"),
++            "targets": [{
++                "name": name.replace('-', "_"), "kind": ["lib"], "crate_types": ["lib"],
++                "src_path": dir.join("src/lib.rs"),
++            }],
++        }));
++    }
++    serde_json::from_value(serde_json::json!({
++        "packages": packages, "workspace_members": ids, "resolve": null, "version": 1,
++        "workspace_root": root, "target_directory": root.join("target"),
++    }))
++    .map_err(|e| Diagnostic::new("E_METADATA", e.to_string()))
++}
++
+ impl Index {
+     pub fn load(root: &Path) -> Result<Self> {
+         // Cargo canonicalizes what it reports (`\\?\C:\…` on Windows, a resolved junction on
+@@ -158,12 +224,7 @@ impl Index {
+             )
+             .file(root));
+         }
+-        let metadata = cargo_metadata::MetadataCommand::new()
+-            .manifest_path(root.join("Cargo.toml"))
+-            .no_deps()
+-            .other_options(vec!["--offline".into(), "--locked".into()])
+-            .exec()
+-            .map_err(|e| Diagnostic::new("E_METADATA", e.to_string()))?;
++        let metadata = metadata(root)?;
+         if metadata
+             .workspace_root
+             .as_std_path()
+diff --git a/crates/horizon-mixins-core/src/plan.rs b/crates/horizon-mixins-core/src/plan.rs
+index 153c68d..0ec46b8 100644
+--- a/crates/horizon-mixins-core/src/plan.rs
++++ b/crates/horizon-mixins-core/src/plan.rs
+@@ -298,6 +298,9 @@ impl Plan {
+ }
+ 
+ pub fn rustc(root: &Path) -> Result<String> {
++    if crate::index::no_programs() {
++        return Ok("rustc (built into the console's compiler)".into());
++    }
+     let out = Command::new("rustc")
+         .current_dir(root)
+         .arg("--version")
