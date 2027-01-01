@@ -155,6 +155,7 @@ pub mod keyboard {
             eprintln!("launcher: sceImeDialogInit = {result:#x}");
             return false;
         }
+        eprintln!("launcher: keyboard open");
         *open = Some(buffer);
         true
     }
@@ -166,17 +167,26 @@ pub mod keyboard {
         open.as_ref()?;
         // SAFETY: the dialog this module opened; `result` has room for an OrbisDialogResult.
         unsafe {
-            if sceImeDialogGetStatus() == 1 {
+            let status = sceImeDialogGetStatus();
+            static LAST: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+            if LAST.swap(status, std::sync::atomic::Ordering::Relaxed) != status {
+                eprintln!("launcher: keyboard status {status:#x}");
+            }
+            // Running: anything else but finished (2) is the console's own business, unless it
+            // has no dialog any more (0) or answers with an error.
+            if status != 0 && status != 2 && status > 0 {
                 return None;
             }
+            LAST.store(-1, std::sync::atomic::Ordering::Relaxed);
             let mut result = [1i32; 4];
-            let failed = sceImeDialogGetResult(&mut result) != 0;
+            let code = sceImeDialogGetResult(&mut result);
             sceImeDialogTerm();
             let buffer = open.take()?;
-            if failed || result[0] != 0 {
+            let end = buffer.iter().position(|&c| c == 0).unwrap_or(LENGTH);
+            eprintln!("launcher: keyboard closed, result {code:#x}, answer {}, {end} characters", result[0]);
+            if code != 0 || result[0] != 0 {
                 return Some(None);
             }
-            let end = buffer.iter().position(|&c| c == 0).unwrap_or(LENGTH);
             Some(Some(String::from_utf16_lossy(&buffer[..end])))
         }
     }
