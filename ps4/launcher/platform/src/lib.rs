@@ -60,6 +60,128 @@ pub fn start_game() -> i32 {
     result
 }
 
+/// The console's on-screen keyboard. The system draws it over the launcher, which keeps drawing
+/// and asks each time whether the player is done.
+#[cfg(target_vendor = "scei")]
+pub mod keyboard {
+    use std::sync::Mutex;
+
+    #[link(name = "SceSysmodule")]
+    extern "C" {
+        fn sceSysmoduleLoadModule(module: u16) -> i32;
+    }
+    #[link(name = "SceCommonDialog")]
+    extern "C" {
+        fn sceCommonDialogInitialize() -> i32;
+    }
+    #[link(name = "SceImeDialog")]
+    extern "C" {
+        fn sceImeDialogInit(setting: *const Setting, extended: *const u8) -> i32;
+        fn sceImeDialogGetStatus() -> i32;
+        fn sceImeDialogGetResult(result: *mut [i32; 4]) -> i32;
+        fn sceImeDialogTerm() -> i32;
+    }
+
+    /// OrbisImeDialogSetting. The system's characters are UTF-16.
+    #[repr(C)]
+    struct Setting {
+        user: i32,
+        kind: i32,
+        languages: u64,
+        enter_label: i32,
+        input_method: i32,
+        filter: usize,
+        option: u32,
+        max_length: u32,
+        buffer: *mut u16,
+        x: f32,
+        y: f32,
+        horizontal: i32,
+        vertical: i32,
+        placeholder: *const u16,
+        title: *const u16,
+        reserved: [u8; 16],
+    }
+    const _: () = assert!(size_of::<Setting>() == 96);
+
+    const LENGTH: usize = 256;
+    /// What the system writes into while the keyboard is up.
+    static OPEN: Mutex<Option<Box<[u16; LENGTH + 1]>>> = Mutex::new(None);
+
+    fn open_buffer() -> std::sync::MutexGuard<'static, Option<Box<[u16; LENGTH + 1]>>> {
+        OPEN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn is_open() -> bool {
+        open_buffer().is_some()
+    }
+
+    /// Shows the keyboard, empty. False when it is up already or the console refuses.
+    pub fn open() -> bool {
+        let mut open = open_buffer();
+        if open.is_some() {
+            return false;
+        }
+        let mut buffer = Box::new([0u16; LENGTH + 1]);
+        let title: Vec<u16> = "Horizon".encode_utf16().chain([0]).collect();
+        let mut user = 0;
+        // SAFETY: the setting and what it points to live through the call, which copies the title;
+        // the buffer is kept until the dialog ends.
+        let result = unsafe {
+            sceSysmoduleLoadModule(0x0096);
+            sceCommonDialogInitialize();
+            super::sceUserServiceGetInitialUser(&mut user);
+            let setting = Setting {
+                user,
+                kind: 0,
+                languages: 0,
+                enter_label: 0,
+                input_method: 0,
+                filter: 0,
+                option: 0,
+                max_length: LENGTH as u32,
+                buffer: buffer.as_mut_ptr(),
+                x: 960.,
+                y: 540.,
+                horizontal: 1,
+                vertical: 1,
+                placeholder: std::ptr::null(),
+                title: title.as_ptr(),
+                reserved: [0; 16],
+            };
+            sceImeDialogInit(&setting, std::ptr::null())
+        };
+        if result != 0 {
+            eprintln!("launcher: sceImeDialogInit = {result:#x}");
+            return false;
+        }
+        *open = Some(buffer);
+        true
+    }
+
+    /// None while the player types (or no keyboard is up); then once the text, or `Some(None)`
+    /// when they gave up.
+    pub fn poll() -> Option<Option<String>> {
+        let mut open = open_buffer();
+        open.as_ref()?;
+        // SAFETY: the dialog this module opened; `result` has room for an OrbisDialogResult.
+        unsafe {
+            if sceImeDialogGetStatus() == 1 {
+                return None;
+            }
+            let mut result = [1i32; 4];
+            let failed = sceImeDialogGetResult(&mut result) != 0;
+            sceImeDialogTerm();
+            let buffer = open.take()?;
+            if failed || result[0] != 0 {
+                return Some(None);
+            }
+            let end = buffer.iter().position(|&c| c == 0).unwrap_or(LENGTH);
+            Some(Some(String::from_utf16_lossy(&buffer[..end])))
+        }
+    }
+}
+
 #[cfg(not(target_vendor = "scei"))]
 use host_pad::*;
 /// A scripted controller, to run the platform on a PC (`host-test.sh`): the cursor moves up to
@@ -431,6 +553,9 @@ impl Platform for Ps4Platform {
             let start = Instant::now();
             self.dispatcher.run_ready_main_tasks();
             let (events, options) = pad.poll();
+            // Options belongs to the keyboard while it is up.
+            #[cfg(target_vendor = "scei")]
+            let options = options && !keyboard::is_open();
             if options {
                 break;
             }
