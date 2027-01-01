@@ -2855,7 +2855,7 @@ index 641bc9a3..fddb333b 100644
          let build = target.as_ref().and_then(|target| target.native());
          let (Some(newest), true) = (first, self.downloads.is_some()) else {
 diff --git a/launcher/src/browser/horizon/fit.rs b/launcher/src/browser/horizon/fit.rs
-index 8dc291ee..bfca5fab 100644
+index 8dc291ee..1d94848a 100644
 --- a/launcher/src/browser/horizon/fit.rs
 +++ b/launcher/src/browser/horizon/fit.rs
 @@ -55,6 +55,9 @@ fn target(p: &index::Project, v: &index::Version) -> String {
@@ -2868,7 +2868,7 @@ index 8dc291ee..bfca5fab 100644
  /// At most this many releases of a mod are downloaded to find one that fits.
  const MOST_COMPARED: usize = 8;
  /// And no older one once this much would be downloaded for the mod.
-@@ -439,6 +442,17 @@ impl Browser {
+@@ -439,6 +442,29 @@ impl Browser {
      fn candidate<'a>(&'a self, p: &'a index::Project, download: bool) -> Option<Candidate<'a>> {
          let index = &self.loaded.index;
          let newest = installable(index, p)?;
@@ -2883,10 +2883,22 @@ index 8dc291ee..bfca5fab 100644
 +                checking: false,
 +            });
 +        }
++        // A content mod runs in the game's own interpreter: its API line says whether it fits.
++        if cfg!(target_vendor = "scei") && p.kind == index::Kind::Mod {
++            let verdict = known(p, newest, CONSOLE_BUILD, None, Some(manifest::API));
++            return Some(Candidate {
++                version: newest,
++                verdict,
++                offer: verdict
++                    .installs()
++                    .then(|| Offer(Key::new(p, newest, CONSOLE_BUILD, None))),
++                checking: false,
++            });
++        }
          let found = |version, verdict: Verdict, checking| {
              let offer = self.build.as_ref().filter(|_| verdict.installs());
              Some(Candidate {
-@@ -700,6 +714,9 @@ pub fn install(
+@@ -700,6 +726,9 @@ pub fn install(
          if current.id != instance.id || current.home != home {
              return Err(changed());
          }
