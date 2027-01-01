@@ -105,10 +105,14 @@ pub mod keyboard {
     const _: () = assert!(size_of::<Setting>() == 96);
 
     const LENGTH: usize = 256;
-    /// What the system writes into while the keyboard is up.
-    static OPEN: Mutex<Option<Box<[u16; LENGTH + 1]>>> = Mutex::new(None);
+    /// What the system reads and writes while the keyboard is up: the text, and the title.
+    struct Text {
+        typed: [u16; LENGTH + 1],
+        title: [u16; 8],
+    }
+    static OPEN: Mutex<Option<Box<Text>>> = Mutex::new(None);
 
-    fn open_buffer() -> std::sync::MutexGuard<'static, Option<Box<[u16; LENGTH + 1]>>> {
+    fn open_buffer() -> std::sync::MutexGuard<'static, Option<Box<Text>>> {
         OPEN.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -122,11 +126,13 @@ pub mod keyboard {
         if open.is_some() {
             return false;
         }
-        let mut buffer = Box::new([0u16; LENGTH + 1]);
-        let title: Vec<u16> = "Horizon".encode_utf16().chain([0]).collect();
+        let mut text = Box::new(Text { typed: [0; LENGTH + 1], title: [0; 8] });
+        for (to, from) in text.title.iter_mut().zip("Horizon".encode_utf16()) {
+            *to = from;
+        }
         let mut user = 0;
-        // SAFETY: the setting and what it points to live through the call, which copies the title;
-        // the buffer is kept until the dialog ends.
+        // SAFETY: the setting lives through the call; what it points to is kept until the dialog
+        // ends.
         let result = unsafe {
             sceSysmoduleLoadModule(0x0096);
             sceCommonDialogInitialize();
@@ -140,13 +146,13 @@ pub mod keyboard {
                 filter: 0,
                 option: 0,
                 max_length: LENGTH as u32,
-                buffer: buffer.as_mut_ptr(),
+                buffer: text.typed.as_mut_ptr(),
                 x: 960.,
                 y: 540.,
                 horizontal: 1,
                 vertical: 1,
                 placeholder: std::ptr::null(),
-                title: title.as_ptr(),
+                title: text.title.as_ptr(),
                 reserved: [0; 16],
             };
             sceImeDialogInit(&setting, std::ptr::null())
@@ -156,7 +162,7 @@ pub mod keyboard {
             return false;
         }
         eprintln!("launcher: keyboard open");
-        *open = Some(buffer);
+        *open = Some(text);
         true
     }
 
@@ -178,10 +184,11 @@ pub mod keyboard {
                 return None;
             }
             LAST.store(-1, std::sync::atomic::Ordering::Relaxed);
-            let mut result = [1i32; 4];
+            // The end status, then reserved bytes the system refuses unless they are zero.
+            let mut result = [0i32; 4];
             let code = sceImeDialogGetResult(&mut result);
             sceImeDialogTerm();
-            let buffer = open.take()?;
+            let buffer = open.take()?.typed;
             let end = buffer.iter().position(|&c| c == 0).unwrap_or(LENGTH);
             eprintln!("launcher: keyboard closed, result {code:#x}, answer {}, {end} characters", result[0]);
             if code != 0 || result[0] != 0 {

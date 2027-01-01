@@ -60,6 +60,13 @@ set_entry TITLE Utf8 128 "$title"
 set_entry TITLE_ID Utf8 12 "$title_id"
 set_entry VERSION Utf8 8 1.00
 
+# The game loads WebAssembly mods with one shared Rust std, which it reads from beside itself.
+if [ -n "${GAME:-}" ] || [ "$name" = horizon-client ]; then
+    (cd "$here/horizon/work" &&
+        cargo +1.100.1 run --locked --release -p cargo-horizon-mod -- wasm-std "$out/horizon-wasm-std.wasm")
+    extra="$extra horizon-wasm-std.wasm"
+fi
+
 # EXTRA_FILE: one more file for the package to carry, under its own name.
 if [ -n "${EXTRA_FILE:-}" ]; then
     cp "$EXTRA_FILE" "$out/"

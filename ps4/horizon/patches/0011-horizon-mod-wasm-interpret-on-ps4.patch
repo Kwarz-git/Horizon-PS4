@@ -1,3 +1,49 @@
+diff --git a/crates/horizon-mod-wasm/src/module_cache.rs b/crates/horizon-mod-wasm/src/module_cache.rs
+index 7ebf251b..f65f2a08 100644
+--- a/crates/horizon-mod-wasm/src/module_cache.rs
++++ b/crates/horizon-mod-wasm/src/module_cache.rs
+@@ -167,7 +167,9 @@ impl ModuleCache {
+         bytes: &[u8],
+     ) -> wasmtime::Result<(Module, Source)> {
+         #[cfg(unix)]
+-        let child = if cfg!(test) {
++        // PS4: an application can't start a second process, so wasm is compiled in this one,
++        // without the time limit.
++        let child = if cfg!(any(test, target_vendor = "scei")) {
+             None
+         } else {
+             Some((
+@@ -520,7 +522,9 @@ fn prepare_folder(root: &Path) -> io::Result<()> {
+         Err(why) if why.kind() == io::ErrorKind::AlreadyExists => false,
+         Err(why) => return Err(why),
+     };
+-    #[cfg(unix)]
++    // PS4: the game is the only thing in its folder, and the system's owners and modes say
++    // nothing about that.
++    #[cfg(all(unix, not(target_vendor = "scei")))]
+     if created {
+         use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+         let folder = OpenOptions::new()
+@@ -534,7 +538,7 @@ fn prepare_folder(root: &Path) -> io::Result<()> {
+         }
+         folder.set_permissions(fs::Permissions::from_mode(0o700))?;
+     }
+-    #[cfg(not(unix))]
++    #[cfg(any(not(unix), target_vendor = "scei"))]
+     let _ = created;
+     let metadata = fs::symlink_metadata(root)?;
+     if !metadata.is_dir() {
+@@ -573,7 +577,9 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
+ 
+ #[cfg(not(windows))]
+ fn check_permissions(metadata: &fs::Metadata) -> io::Result<()> {
+-    #[cfg(unix)]
++    #[cfg(target_vendor = "scei")]
++    let _ = metadata;
++    #[cfg(all(unix, not(target_vendor = "scei")))]
+     {
+         use std::os::unix::fs::MetadataExt;
+         if metadata.uid() != rustix::process::getuid().as_raw() || metadata.mode() & 0o022 != 0 {
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
 index 3a8f8375..f4671fbf 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs

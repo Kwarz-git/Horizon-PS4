@@ -2839,6 +2839,39 @@ index a1371729..d3cbf2ac 100644
              // A failure is a card: what happened as its title, the plain reason, the actions.
              let middle = match &failed {
                  Some((what, why, _)) => div().pt(px(24.)).child(
+diff --git a/launcher/src/blocks_settings.rs b/launcher/src/blocks_settings.rs
+index f0cacfb1..eba585f5 100644
+--- a/launcher/src/blocks_settings.rs
++++ b/launcher/src/blocks_settings.rs
+@@ -511,7 +511,9 @@ impl Launcher {
+                 .children(pages)
+                 .child(tr("These mods are programs that run inside your game. Like any program you install, they can read and change your files. Allow them only if you trust who made them."))
+                 .children(build.then(|| tr("Registry dependencies are native code. Their build scripts and proc macros run during compilation, before the game starts.")))
+-                .children(horizon_launcher::rust_toolchain::installed().is_none().then(|| trf("Horizon will first download a compiler ({size}) to build them.", &[("size", &size)])))
++                // The console downloads no compiler: the Rustc Test app is one.
++                .children(cfg!(target_vendor = "scei").then(|| tr("After installing, run the Rustc Test app once: it builds them on this console.")))
++                .children((!cfg!(target_vendor = "scei") && horizon_launcher::rust_toolchain::installed().is_none()).then(|| trf("Horizon will first download a compiler ({size}) to build them.", &[("size", &size)])))
+                 .children(bytes.is_some().then(|| {
+                     div().flex().flex_col().gap(px(4.))
+                         .child(crate::location_page::data_path(tr("Build data"), &backend::build_dir()))
+@@ -519,7 +521,7 @@ impl Launcher {
+                 }))
+                 .child(tr("You can take this permission back in Settings > Storage."))
+                 .children(self.consent_error.clone().map(|error| div().text_color(t.danger).child(error)))
+-                .children(bytes.is_none().then(|| div().text_color(t.danger).child(tr("Native mods can't be built on this computer, so they can't be allowed here."))))
++                .children((bytes.is_none() && !cfg!(target_vendor = "scei")).then(|| div().text_color(t.danger).child(tr("Native mods can't be built on this computer, so they can't be allowed here."))))
+                 .child(div().flex().justify_end().gap(px(12.))
+                     .child(button("native-cancel", "Cancel", Kind::Secondary, &t).w(px(120.)).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                         this.cancel_native_consent();
+@@ -527,7 +529,7 @@ impl Launcher {
+                     })))
+                     .child({
+                         let allow = button("native-allow", if build { tr("Allow and build") } else { tr("Allow") }, Kind::Primary, &t).w(px(160.));
+-                        if bytes.is_none() {
++                        if bytes.is_none() && !cfg!(target_vendor = "scei") {
+                             disabled(allow)
+                         } else {
+                             allow.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
 diff --git a/launcher/src/browser/horizon.rs b/launcher/src/browser/horizon.rs
 index 641bc9a3..fddb333b 100644
 --- a/launcher/src/browser/horizon.rs
@@ -3070,7 +3103,7 @@ index 87d59777..9e80fda2 100644
  }
  
 diff --git a/launcher/src/mods_page.rs b/launcher/src/mods_page.rs
-index a8c1315d..51c24e70 100644
+index a8c1315d..3065c2bb 100644
 --- a/launcher/src/mods_page.rs
 +++ b/launcher/src/mods_page.rs
 @@ -1394,6 +1394,7 @@ impl Launcher {
@@ -3081,6 +3114,19 @@ index a8c1315d..51c24e70 100644
              .ok();
              let mut gaps = Vec::new();
              for id in ids {
+@@ -2095,6 +2096,12 @@ impl Launcher {
+                         .collect::<Vec<_>>()
+                         .join(", ");
+                     if done.iter().any(|e| native_status::is_native_file(&e.file)) {
++                        if cfg!(target_vendor = "scei") {
++                            return Ok(trf(
++                                "Installed {mods} into {instance}. Run Rustc Test to build it, then play.",
++                                &[("mods", &mods), ("instance", &instance)],
++                            ));
++                        }
+                         return Ok(match deps {
+                             Some(deps) => trf(
+                                 "Installed {main} and dependencies ({deps}) into {instance}. Build to play with it.",
 diff --git a/launcher/src/pad_nav.rs b/launcher/src/pad_nav.rs
 index c7d80561..7f8ae46a 100644
 --- a/launcher/src/pad_nav.rs
