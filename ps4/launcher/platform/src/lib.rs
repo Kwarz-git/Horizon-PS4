@@ -105,30 +105,36 @@ pub mod keyboard {
     const _: () = assert!(size_of::<Setting>() == 96);
 
     const LENGTH: usize = 256;
-    /// What the system reads and writes while the keyboard is up: the text, and the title.
-    struct Text {
-        typed: [u16; LENGTH + 1],
-        title: [u16; 8],
-    }
-    static OPEN: Mutex<Option<Box<Text>>> = Mutex::new(None);
+    /// What the system reads and writes while the keyboard is up: the text, and the title. In
+    /// the program's own memory, not the heap's: the system's keyboard is another process, and
+    /// closed at the first letter when the text was on the heap.
+    static mut TYPED: [u16; LENGTH + 1] = [0; LENGTH + 1];
+    static mut TITLE: [u16; 8] = [0; 8];
+    /// Whether the keyboard is up, and so has the two.
+    static OPEN: Mutex<bool> = Mutex::new(false);
 
-    fn open_buffer() -> std::sync::MutexGuard<'static, Option<Box<Text>>> {
+    fn open_flag() -> std::sync::MutexGuard<'static, bool> {
         OPEN.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn is_open() -> bool {
-        open_buffer().is_some()
+        *open_flag()
     }
 
     /// Shows the keyboard, empty. False when it is up already or the console refuses.
     pub fn open() -> bool {
-        let mut open = open_buffer();
-        if open.is_some() {
+        let mut open = open_flag();
+        if *open {
             return false;
         }
-        let mut text = Box::new(Text { typed: [0; LENGTH + 1], title: [0; 8] });
-        for (to, from) in text.title.iter_mut().zip("Horizon".encode_utf16()) {
+        let mut title = [0u16; 8];
+        for (to, from) in title.iter_mut().zip("Horizon".encode_utf16()) {
             *to = from;
+        }
+        // SAFETY: no keyboard is up, and the lock is held: nothing else has the two.
+        unsafe {
+            (&raw mut TYPED).write([0; LENGTH + 1]);
+            (&raw mut TITLE).write(title);
         }
         let mut user = 0;
         // SAFETY: the setting lives through the call; what it points to is kept until the dialog
@@ -146,13 +152,13 @@ pub mod keyboard {
                 filter: 0,
                 option: 0,
                 max_length: LENGTH as u32,
-                buffer: text.typed.as_mut_ptr(),
+                buffer: (&raw mut TYPED).cast(),
                 x: 960.,
                 y: 540.,
                 horizontal: 1,
                 vertical: 1,
                 placeholder: std::ptr::null(),
-                title: text.title.as_ptr(),
+                title: (&raw const TITLE).cast(),
                 reserved: [0; 16],
             };
             sceImeDialogInit(&setting, std::ptr::null())
@@ -162,15 +168,17 @@ pub mod keyboard {
             return false;
         }
         eprintln!("launcher: keyboard open");
-        *open = Some(text);
+        *open = true;
         true
     }
 
     /// None while the player types (or no keyboard is up); then once the text, or `Some(None)`
     /// when they gave up.
     pub fn poll() -> Option<Option<String>> {
-        let mut open = open_buffer();
-        open.as_ref()?;
+        let mut open = open_flag();
+        if !*open {
+            return None;
+        }
         // SAFETY: the dialog this module opened; `result` has room for an OrbisDialogResult.
         unsafe {
             let status = sceImeDialogGetStatus();
@@ -188,7 +196,8 @@ pub mod keyboard {
             let mut result = [0i32; 4];
             let code = sceImeDialogGetResult(&mut result);
             sceImeDialogTerm();
-            let buffer = open.take()?.typed;
+            *open = false;
+            let buffer = (&raw const TYPED).read();
             let end = buffer.iter().position(|&c| c == 0).unwrap_or(LENGTH);
             eprintln!("launcher: keyboard closed, result {code:#x}, answer {}, {end} characters", result[0]);
             if code != 0 || result[0] != 0 {

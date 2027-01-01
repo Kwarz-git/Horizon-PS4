@@ -1,0 +1,35 @@
+diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
+index 0db996ce..a7a52224 100644
+--- a/crates/horizon-client/src/mod_content.rs
++++ b/crates/horizon-client/src/mod_content.rs
+@@ -3924,9 +3924,10 @@ impl Overlay<'_> {
+ fn out_path(overlay: &Overlay<'_>, rel: &str) -> PathBuf {
+     overlay.out.join(rel)
+ }
+-#[cfg(unix)]
++#[cfg(all(unix, not(target_vendor = "scei")))]
+ use std::os::unix::fs::symlink as link;
+-#[cfg(not(unix))]
++// PS4: no symbolic links there either, so as on a computer without them.
++#[cfg(any(not(unix), target_vendor = "scei"))]
+ fn link(target: &Path, at: &Path) -> std::io::Result<()> {
+     if target.is_dir() {
+         // A whole directory in one junction, as unix links it with one symlink.
+@@ -3948,7 +3949,7 @@ fn link(target: &Path, at: &Path) -> std::io::Result<()> {
+ /// volume, a filesystem without links, the NTFS limit on links to one file). A link shares the base file's data,
+ /// which is safe because the overlay is only ever replaced name by name (`Overlay::write` removes the name before it
+ /// writes), never written in place. A symlink is copied through, as before: linked, it would stay a symlink.
+-#[cfg(any(not(unix), test))]
++#[cfg(any(not(unix), target_vendor = "scei", test))]
+ fn link_file(
+     target: &Path,
+     at: &Path,
+@@ -3964,6 +3965,8 @@ fn link_file(
+     // Never through an existing name, which may be a link to the base's own file.
+     let mut copy = fs::File::create_new(at)?;
+     std::io::copy(&mut from, &mut copy)?;
++    // Syncing each of the ~28,000 files would take the console a very long time.
++    #[cfg(not(target_vendor = "scei"))]
+     copy.sync_all()?;
+     copy.set_permissions(from.metadata()?.permissions())
+ }

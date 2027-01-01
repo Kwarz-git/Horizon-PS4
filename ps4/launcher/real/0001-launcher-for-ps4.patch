@@ -2941,6 +2941,43 @@ index 8dc291ee..1d94848a 100644
          let build = LocalFit::cached_instance(current).ok_or_else(changed)?;
          let sdk = build.sdk_id();
          let sdk = sdk.as_deref();
+diff --git a/launcher/src/build_mode.rs b/launcher/src/build_mode.rs
+index efd8b76c..b092d47a 100644
+--- a/launcher/src/build_mode.rs
++++ b/launcher/src/build_mode.rs
+@@ -247,6 +247,10 @@ impl Launcher {
+ 
+     /// The selected instance's build card: the build mode, and the build under way or its end.
+     pub(super) fn native_build(&self, cx: &mut Context<Self>) -> Option<Div> {
++        // The console has no build to show or start.
++        if cfg!(target_vendor = "scei") {
++            return None;
++        }
+         let t = self.theme;
+         let pal = Pal::of(&t);
+         let instance = self.selected_instance()?;
+@@ -545,6 +549,21 @@ impl Launcher {
+                 State::NotBuilt => enabled.into_iter().map(|m| m.0).collect(),
+                 _ => native_status::unbuilt(&enabled, built.as_deref()),
+             };
++            // The console builds nothing here: the Rustc Test app makes a file for each mod.
++            #[cfg(target_vendor = "scei")]
++            let (state, unbuilt) = {
++                let _ = (state, unbuilt);
++                let enabled = native_status::enabled(&home);
++                let state = if enabled.is_empty() { State::NoMods } else { State::UpToDate };
++                let unbuilt = enabled
++                    .into_iter()
++                    .map(|m| m.0)
++                    .filter(|id| {
++                        !std::path::Path::new(&format!("/data/horizon/native-mods/{id}.hps4")).exists()
++                    })
++                    .collect();
++                (state, unbuilt)
++            };
+             (state, unbuilt)
+         });
+         cx.spawn(async move |this, cx| {
 diff --git a/launcher/src/frame.rs b/launcher/src/frame.rs
 index 889576cf..de984fc6 100644
 --- a/launcher/src/frame.rs
@@ -2987,6 +3024,20 @@ index 6df8a7a5..7f35e1f8 100644
          // The focus ring shows, as for Tab.
          crate::KEYBOARD.store(true, Ordering::Relaxed);
          match press {
+diff --git a/launcher/src/glass_home_mods.rs b/launcher/src/glass_home_mods.rs
+index 3da4b96c..c240b6cd 100644
+--- a/launcher/src/glass_home_mods.rs
++++ b/launcher/src/glass_home_mods.rs
+@@ -567,6 +567,9 @@ impl Launcher {
+                 (tr("Does not fit"), ui::warn())
+             }
+             Some(_) if unbuilt.is_none() => (tr("Reading the mods…"), white(ink::QUIET)),
++            Some(_) if unbuilt == Some(true) && cfg!(target_vendor = "scei") => {
++                (tr("Run Rustc Test"), ui::warn())
++            }
+             Some(_) if unbuilt == Some(true) => (tr("Needs build"), ui::warn()),
+             Some(_) => (tr("Ready"), ui::live()),
+         };
 diff --git a/launcher/src/launcher_messages.rs b/launcher/src/launcher_messages.rs
 index 2a5e70f3..1982b6f0 100644
 --- a/launcher/src/launcher_messages.rs

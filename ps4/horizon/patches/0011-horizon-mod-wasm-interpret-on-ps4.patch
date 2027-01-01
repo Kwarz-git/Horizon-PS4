@@ -1,5 +1,5 @@
 diff --git a/crates/horizon-mod-wasm/src/module_cache.rs b/crates/horizon-mod-wasm/src/module_cache.rs
-index 7ebf251b..f65f2a08 100644
+index 7ebf251b..9059afcb 100644
 --- a/crates/horizon-mod-wasm/src/module_cache.rs
 +++ b/crates/horizon-mod-wasm/src/module_cache.rs
 @@ -167,7 +167,9 @@ impl ModuleCache {
@@ -33,7 +33,17 @@ index 7ebf251b..f65f2a08 100644
      let _ = created;
      let metadata = fs::symlink_metadata(root)?;
      if !metadata.is_dir() {
-@@ -573,7 +577,9 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
+@@ -561,7 +565,8 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
+         return Err(io::Error::other("entry is not a regular file"));
+     }
+     check_permissions(&metadata)?;
+-    #[cfg(unix)]
++    // The PS4's count of a file's names is not to be trusted: it refuses files just written.
++    #[cfg(all(unix, not(target_vendor = "scei")))]
+     {
+         use std::os::unix::fs::MetadataExt;
+         if metadata.nlink() != 1 {
+@@ -573,7 +578,9 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
  
  #[cfg(not(windows))]
  fn check_permissions(metadata: &fs::Metadata) -> io::Result<()> {
