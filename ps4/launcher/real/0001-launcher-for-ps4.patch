@@ -2839,6 +2839,63 @@ index a1371729..d3cbf2ac 100644
              // A failure is a card: what happened as its title, the plain reason, the actions.
              let middle = match &failed {
                  Some((what, why, _)) => div().pt(px(24.)).child(
+diff --git a/launcher/src/browser/horizon.rs b/launcher/src/browser/horizon.rs
+index 641bc9a3..fddb333b 100644
+--- a/launcher/src/browser/horizon.rs
++++ b/launcher/src/browser/horizon.rs
+@@ -1530,6 +1530,10 @@ impl<'a> InstallPlanner<'a> {
+         installed: Option<&'w index::Version>,
+     ) -> Result<Option<&'w index::Version>, String> {
+         let first = offered.first().copied();
++        // The console has no build to compare with: the newest release, which its compiler tries.
++        if cfg!(target_vendor = "scei") {
++            return Ok(installed.filter(|v| offered.contains(v)).or(first));
++        }
+         let target = crate::game_shader_api::wasm_target();
+         let build = target.as_ref().and_then(|target| target.native());
+         let (Some(newest), true) = (first, self.downloads.is_some()) else {
+diff --git a/launcher/src/browser/horizon/fit.rs b/launcher/src/browser/horizon/fit.rs
+index 8dc291ee..bfca5fab 100644
+--- a/launcher/src/browser/horizon/fit.rs
++++ b/launcher/src/browser/horizon/fit.rs
+@@ -55,6 +55,9 @@ fn target(p: &index::Project, v: &index::Version) -> String {
+     }
+ }
+ 
++/// Names the console's one game in an offer.
++const CONSOLE_BUILD: &str = "2b709dca39c6773a630b03e8445a5d119c4867ea";
++
+ /// At most this many releases of a mod are downloaded to find one that fits.
+ const MOST_COMPARED: usize = 8;
+ /// And no older one once this much would be downloaded for the mod.
+@@ -439,6 +442,17 @@ impl Browser {
+     fn candidate<'a>(&'a self, p: &'a index::Project, download: bool) -> Option<Candidate<'a>> {
+         let index = &self.loaded.index;
+         let newest = installable(index, p)?;
++        if cfg!(target_vendor = "scei") && p.kind == index::Kind::NativeMod {
++            let version = eligible(index, p)
++                .find(|v| native_release(p, v))
++                .unwrap_or(newest);
++            return Some(Candidate {
++                version,
++                verdict: Verdict::Untested,
++                offer: Some(Offer(Key::new(p, version, CONSOLE_BUILD, None))),
++                checking: false,
++            });
++        }
+         let found = |version, verdict: Verdict, checking| {
+             let offer = self.build.as_ref().filter(|_| verdict.installs());
+             Some(Candidate {
+@@ -700,6 +714,9 @@ pub fn install(
+         if current.id != instance.id || current.home != home {
+             return Err(changed());
+         }
++        if cfg!(target_vendor = "scei") {
++            return Ok(());
++        }
+         let build = LocalFit::cached_instance(current).ok_or_else(changed)?;
+         let sdk = build.sdk_id();
+         let sdk = sdk.as_deref();
 diff --git a/launcher/src/frame.rs b/launcher/src/frame.rs
 index 889576cf..de984fc6 100644
 --- a/launcher/src/frame.rs
