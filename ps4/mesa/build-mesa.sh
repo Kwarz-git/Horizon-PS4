@@ -41,6 +41,37 @@ grep -q 'setvbuf(f' "$report" ||
     sed -i 's|^\( *\)FILE \*f = fopen("/data/horizon_gpu/gpu-hang.txt", "w");$|&\n\1if (f) setvbuf(f, NULL, _IOLBF, 4096);|' "$report"
 grep -q 'setvbuf(f' "$report"
 
+# With /data/horizon/ps4-shaders (the shader test), every draw and dispatch leaves a mark that the
+# GPU writes once it is finished: the hang report then shows which one never did.
+python3 - "$work/mesa/src/amd/vulkan/radv_cmd_buffer.c" <<'PY'
+import sys
+path = sys.argv[1]
+source = open(path).read()
+anchor = "   if (radv_device_fault_detection_enabled(device) || device->trace_bo)\n      radv_cmd_buffer_trace_emit(cmd_buffer);\n}\n"
+mark = """#ifdef __PS4__
+   static int ps4_marks = -1;
+   if (ps4_marks < 0)
+      ps4_marks = access("/data/horizon/ps4-shaders", F_OK) == 0;
+   unsigned ps4_offset;
+   void *ps4_mark;
+   if (ps4_marks && !dgc && radv_cmd_buffer_upload_alloc(cmd_buffer, 4, &ps4_offset, &ps4_mark)) {
+      *(uint32_t *)ps4_mark = 0;
+      radeon_check_space(device->ws, cs->b, 16);
+      radv_cs_emit_write_event_eop(cs, pdev->info.gfx_level, V_028A90_BOTTOM_OF_PIPE_TS, 0, EOP_DST_SEL_MEM,
+                                   EOP_INT_SEL_NONE, EOP_DATA_SEL_VALUE_32BIT,
+                                   radv_buffer_get_va(cmd_buffer->upload.upload_bo) + ps4_offset, 1,
+                                   cmd_buffer->gfx9_eop_bug_va);
+   }
+#endif
+
+"""
+if "ps4_marks" not in source:
+    assert source.count(anchor) == 1
+    source = source.replace(anchor, mark + anchor)
+    source = source.replace('#include "radv_cmd_buffer.h"\n', '#include <unistd.h>\n#include "radv_cmd_buffer.h"\n', 1)
+    open(path, "w").write(source)
+PY
+
 export CLANG_VER=18 PSB="$work" PS4_SYSROOT="$work/sysroot" PS4_KIT="$work/ps4-kit"
 bash "$work/ps4-kit/toolchain/prepare-sysroot.sh" > "$work/sysroot.log" 2>&1 ||
     { tail -20 "$work/sysroot.log"; exit 1; }
