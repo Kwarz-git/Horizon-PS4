@@ -1,0 +1,71 @@
+diff --git a/crates/horizon-client/src/mod_content/root_lifetime.rs b/crates/horizon-client/src/mod_content/root_lifetime.rs
+index cde4468f..3d9e7761 100644
+--- a/crates/horizon-client/src/mod_content/root_lifetime.rs
++++ b/crates/horizon-client/src/mod_content/root_lifetime.rs
+@@ -52,11 +52,24 @@ fn is_current(file: &fs::File, name: &Path) -> bool {
+     if !fs::symlink_metadata(name).is_ok_and(|m| m.is_file()) {
+         return false;
+     }
++    is_same(file, name)
++}
++
++#[cfg(not(target_vendor = "scei"))]
++fn is_same(file: &fs::File, name: &Path) -> bool {
+     let held = file.try_clone().and_then(same_file::Handle::from_file);
+     let named = same_file::Handle::from_path(name);
+     matches!((held, named), (Ok(held), Ok(named)) if held == named)
+ }
+ 
++/// PS4: a file's handle can't be duplicated, so the open file and the name are compared as they are.
++#[cfg(target_vendor = "scei")]
++fn is_same(file: &fs::File, name: &Path) -> bool {
++    use std::os::unix::fs::MetadataExt;
++    matches!((file.metadata(), fs::metadata(name)),
++        (Ok(held), Ok(named)) if held.dev() == named.dev() && held.ino() == named.ino())
++}
++
+ /// A shared hold on a root's lock file; `None` leaves only the in-process pin.
+ fn lock_shared(root: &Path) -> Option<fs::File> {
+     lock_shared_from(root, None)
+diff --git a/crates/horizon-world/src/native_load_context.rs b/crates/horizon-world/src/native_load_context.rs
+index e475ad93..49824f57 100644
+--- a/crates/horizon-world/src/native_load_context.rs
++++ b/crates/horizon-world/src/native_load_context.rs
+@@ -558,7 +558,36 @@ fn snapshot_files(
+     snapshot_files_with_hook(root, mod_id, |_| {})
+ }
+ 
+-#[cfg(unix)]
++/// PS4: opening relative to a folder's handle is refused. The console has no links to follow.
++#[cfg(target_vendor = "scei")]
++fn snapshot_files_with_hook(
++    root: &Path,
++    mod_id: &str,
++    after_open: impl Fn(&str),
++) -> Result<impl Iterator<Item = (OsString, std::io::Result<fs::File>)>, SnapshotError> {
++    let directory = root.join(mod_id);
++    let entries = settings_directory(fs::read_dir(&directory))?;
++    let names = sorted_names(entries.map(|entry| Ok(entry?.file_name())))?;
++    Ok(names.into_iter().map(move |key| {
++        let file = (|| {
++            let path = directory.join(&key);
++            if !fs::symlink_metadata(&path)?.is_file() {
++                return Err(std::io::Error::new(
++                    std::io::ErrorKind::InvalidInput,
++                    "entry is not a regular file",
++                ));
++            }
++            let file = fs::File::open(&path)?;
++            if let Some(key) = key.to_str() {
++                after_open(key);
++            }
++            Ok(file)
++        })();
++        (key, file)
++    }))
++}
++
++#[cfg(all(unix, not(target_vendor = "scei")))]
+ fn snapshot_files_with_hook(
+     root: &Path,
+     mod_id: &str,
