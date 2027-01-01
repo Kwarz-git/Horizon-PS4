@@ -146,11 +146,21 @@ fn main() {
     }
     // Said at the first mod that has to be compiled: with none, the game starts without a word.
     let mut compiled = false;
-    let (ready, failed) = mods::make_all(&mut |args| {
+    // On a thread with a deep stack: the console's own is small, and reading a large mod (Dynamic
+    // Trees) ended the program there.
+    let mut compile = |args: &[String]| {
         if !std::mem::replace(&mut compiled, true) {
             notify("Horizon: compiling your mods. The screen stays black, please wait.");
         }
         rustc_driver_impl::catch_fatal_errors(|| rustc_driver_impl::run_compiler(args, &mut WithCranelift)).is_ok()
+    };
+    let (ready, failed) = std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn_scoped(scope, || mods::make_all(&mut compile))
+            .expect("a thread for the mods")
+            .join()
+            .unwrap_or((0, 1))
     });
     eprintln!("finished");
     // In the launcher's package the game follows; alone, the player closes the program.

@@ -3009,16 +3009,27 @@ index b45be78c..5e0ae200 100644
      };
      match asked_with(&tag, again, ask_game) {
 diff --git a/launcher/src/gamepad.rs b/launcher/src/gamepad.rs
-index 6df8a7a5..7f35e1f8 100644
+index 6df8a7a5..84b3a25f 100644
 --- a/launcher/src/gamepad.rs
 +++ b/launcher/src/gamepad.rs
-@@ -76,6 +76,11 @@ impl Launcher {
+@@ -76,6 +76,22 @@ impl Launcher {
          if !window.is_window_active() {
              return;
          }
 +        // The console's keyboard reads the same controller.
 +        #[cfg(target_vendor = "scei")]
-+        if gpui_platform::keyboard::is_open() {
++        if crate::pad_keyboard::is_open() {
++            match press {
++                Press::Move(dir) => crate::pad_keyboard::movement(dir),
++                Press::Activate => {
++                    if let Some(text) = crate::pad_keyboard::activate() {
++                        window.defer(cx, move |window, cx| pad_nav::type_over(&text, window, cx));
++                    }
++                }
++                Press::Back => crate::pad_keyboard::back(),
++                Press::Page(_) | Press::Scroll(..) => {}
++            }
++            cx.notify();
 +            return;
 +        }
          // The focus ring shows, as for Tab.
@@ -3100,6 +3111,21 @@ index 93ffe3c8..236fab0a 100644
          if self.pending_build_import.is_some() {
              return;
          }
+diff --git a/launcher/src/launcher_render.rs b/launcher/src/launcher_render.rs
+index b532c896..e41a84e7 100644
+--- a/launcher/src/launcher_render.rs
++++ b/launcher/src/launcher_render.rs
+@@ -409,6 +409,10 @@ impl Render for Launcher {
+         root = root.children(self.held_dialog(window, cx));
+         root = root.children(self.build_import_consent(window, cx));
+         root = root.children(self.toast_float());
++        #[cfg(target_vendor = "scei")]
++        {
++            root = root.children(crate::pad_keyboard::view());
++        }
+         let launcher = div()
+             .flex()
+             .flex_col()
 diff --git a/launcher/src/launcher_setup.rs b/launcher/src/launcher_setup.rs
 index f66a2cbb..5f7db83f 100644
 --- a/launcher/src/launcher_setup.rs
@@ -3138,7 +3164,7 @@ index f66a2cbb..5f7db83f 100644
          self.notes.clear();
          let tx = self.tx.clone();
 diff --git a/launcher/src/main.rs b/launcher/src/main.rs
-index 87d59777..9e80fda2 100644
+index 87d59777..cd9dfd68 100644
 --- a/launcher/src/main.rs
 +++ b/launcher/src/main.rs
 @@ -13,6 +13,8 @@ mod launcher_play;
@@ -3150,7 +3176,16 @@ index 87d59777..9e80fda2 100644
  pub(crate) use widgets::*;
  mod a11y;
  mod agents_page;
-@@ -881,6 +883,8 @@ fn menus() -> Vec<Menu> {
+@@ -85,6 +87,8 @@ mod notes_cache;
+ mod owner_page;
+ mod packs_page;
+ mod pad_nav;
++#[cfg(target_vendor = "scei")]
++mod pad_keyboard;
+ mod partner;
+ mod perf;
+ mod picture_cache;
+@@ -881,6 +885,8 @@ fn menus() -> Vec<Menu> {
  mod startup;
  
  fn main() {
@@ -3184,49 +3219,177 @@ index a8c1315d..fad4fcb6 100644
                          return Ok(match deps {
                              Some(deps) => trf(
                                  "Installed {main} and dependencies ({deps}) into {instance}. Build to play with it.",
+diff --git a/launcher/src/pad_keyboard.rs b/launcher/src/pad_keyboard.rs
+new file mode 100644
+index 00000000..2bea26e6
+--- /dev/null
++++ b/launcher/src/pad_keyboard.rs
+@@ -0,0 +1,141 @@
++//! The console's on-screen keyboard, drawn by the launcher: the system's closed at the first
++//! letter typed. The D-pad moves, Cross types, Circle erases (and closes an empty keyboard).
++use crate::pad_nav::Dir;
++use gpui::{div, prelude::*, px, rgb, rgba, Div, FontWeight};
++use std::sync::Mutex;
++
++const ROWS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm_.'"];
++const ACTIONS: [&str; 4] = ["Space", "Erase", "OK", "Cancel"];
++
++struct Keyboard {
++    text: String,
++    row: usize,
++    column: usize,
++}
++
++static OPEN: Mutex<Option<Keyboard>> = Mutex::new(None);
++
++fn keyboard() -> std::sync::MutexGuard<'static, Option<Keyboard>> {
++    OPEN.lock().unwrap_or_else(|e| e.into_inner())
++}
++
++pub(crate) fn is_open() -> bool {
++    keyboard().is_some()
++}
++
++pub(crate) fn open() {
++    *keyboard() = Some(Keyboard { text: String::new(), row: 1, column: 0 });
++}
++
++fn length(row: usize) -> usize {
++    ROWS.get(row).map_or(ACTIONS.len(), |keys| keys.len())
++}
++
++pub(crate) fn movement(dir: Dir) {
++    if let Some(k) = keyboard().as_mut() {
++        let rows = ROWS.len() + 1;
++        let (row, column) = match dir {
++            Dir::Up => ((k.row + rows - 1) % rows, k.column),
++            Dir::Down => ((k.row + 1) % rows, k.column),
++            Dir::Left => (k.row, (k.column + length(k.row) - 1) % length(k.row)),
++            Dir::Right => (k.row, (k.column + 1) % length(k.row)),
++        };
++        // Between the letters and the wider keys under them, the column follows the place.
++        k.column = if row == k.row {
++            column
++        } else {
++            (column * length(row) / length(k.row)).min(length(row) - 1)
++        };
++        k.row = row;
++    }
++}
++
++/// Cross: the typed text once OK is chosen.
++pub(crate) fn activate() -> Option<String> {
++    let mut open = keyboard();
++    let k = open.as_mut()?;
++    if let Some(keys) = ROWS.get(k.row) {
++        k.text.extend(keys.chars().nth(k.column));
++        return None;
++    }
++    match ACTIONS[k.column] {
++        "Space" => k.text.push(' '),
++        "Erase" => drop(k.text.pop()),
++        "OK" => return open.take().map(|k| k.text),
++        _ => *open = None,
++    }
++    None
++}
++
++/// Circle.
++pub(crate) fn back() {
++    let mut open = keyboard();
++    if open.as_mut().is_some_and(|k| k.text.pop().is_none()) {
++        *open = None;
++    }
++}
++
++fn key(label: String, wide: bool, chosen: bool) -> Div {
++    div()
++        .flex()
++        .items_center()
++        .justify_center()
++        .w(px(if wide { 178. } else { 68. }))
++        .h(px(60.))
++        .rounded(px(8.))
++        .bg(if chosen { rgb(0xffffff) } else { rgb(0x2c2f36) })
++        .text_color(if chosen { rgb(0x101216) } else { rgb(0xffffff) })
++        .text_size(px(24.))
++        .font_weight(FontWeight::SEMIBOLD)
++        .child(label)
++}
++
++/// The keyboard over the page, while it is open.
++pub(crate) fn view() -> Option<Div> {
++    let open = keyboard();
++    let k = open.as_ref()?;
++    let row = |keys: Vec<Div>| div().flex().gap(px(8.)).justify_center().children(keys);
++    let mut panel = div()
++        .flex()
++        .flex_col()
++        .gap(px(8.))
++        .p(px(24.))
++        .rounded(px(14.))
++        .bg(rgb(0x16181d))
++        .child(
++            div()
++                .h(px(60.))
++                .px(px(16.))
++                .flex()
++                .items_center()
++                .rounded(px(8.))
++                .bg(rgb(0x000000))
++                .text_color(rgb(0xffffff))
++                .text_size(px(26.))
++                .child(format!("{}_", k.text)),
++        );
++    for (r, keys) in ROWS.iter().enumerate() {
++        panel = panel.child(row(keys
++            .chars()
++            .enumerate()
++            .map(|(c, ch)| key(ch.to_string(), false, (r, c) == (k.row, k.column)))
++            .collect()));
++    }
++    panel = panel.child(row(ACTIONS
++        .iter()
++        .enumerate()
++        .map(|(c, label)| key((*label).into(), true, (ROWS.len(), c) == (k.row, k.column)))
++        .collect()));
++    Some(
++        div()
++            .absolute()
++            .inset_0()
++            .occlude()
++            .flex()
++            .items_end()
++            .justify_center()
++            .pb(px(40.))
++            .bg(rgba(0x00000066))
++            .child(panel),
++    )
++}
 diff --git a/launcher/src/pad_nav.rs b/launcher/src/pad_nav.rs
-index c7d80561..7f8ae46a 100644
+index c7d80561..a4674ae3 100644
 --- a/launcher/src/pad_nav.rs
 +++ b/launcher/src/pad_nav.rs
-@@ -384,6 +384,9 @@ fn answer(want: Want, passes_left: u8, drawn: &[Drawn], window: &mut Window, cx:
+@@ -384,6 +384,12 @@ fn answer(want: Want, passes_left: u8, drawn: &[Drawn], window: &mut Window, cx:
          }
          Want::Activate => {
              if drawn[c].field.is_some() {
 +                #[cfg(target_vendor = "scei")]
-+                console_keyboard(window, cx);
++                {
++                    crate::pad_keyboard::open();
++                    window.refresh();
++                }
 +                #[cfg(not(target_vendor = "scei"))]
                  steam_keyboard();
              } else {
                  key("enter", window, cx);
-@@ -823,6 +826,54 @@ fn steam_keyboard() {
+@@ -823,6 +829,32 @@ fn steam_keyboard() {
      }
  }
  
-+/// A on a text field of the console: its keyboard, whose text then replaces the field's and is
-+/// confirmed with Enter, as the search fields wait for it.
-+#[cfg(target_vendor = "scei")]
-+fn console_keyboard(window: &mut Window, cx: &mut App) {
-+    if !gpui_platform::keyboard::open() {
-+        return;
-+    }
-+    window
-+        .spawn(cx, async move |cx| loop {
-+            cx.background_executor()
-+                .timer(std::time::Duration::from_millis(100))
-+                .await;
-+            if let Some(answer) = gpui_platform::keyboard::poll() {
-+                if let Some(text) = answer {
-+                    let _ = cx.update(|window, cx| type_over(&text, window, cx));
-+                }
-+                break;
-+            }
-+        })
-+        .detach();
-+}
-+
 +/// Types `text` over what the focused field holds, as a keyboard would.
 +#[cfg(target_vendor = "scei")]
-+fn type_over(text: &str, window: &mut Window, cx: &mut App) {
++pub(crate) fn type_over(text: &str, window: &mut Window, cx: &mut App) {
 +    key("ctrl-a", window, cx);
 +    if text.is_empty() {
 +        key("backspace", window, cx);

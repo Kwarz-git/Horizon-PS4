@@ -150,13 +150,17 @@ fn word<'a>(table: &'a toml::Table, key: &str) -> Option<&'a str> {
 
 fn make(package: &Path, compile: &mut dyn FnMut(&[String]) -> bool) -> Result<String, String> {
     let kit = Path::new(KIT);
+    // Each step is said: if the console ends the program, the log shows where.
+    eprintln!("step: reading the package");
     let data = read(package)?;
     let token = text(&kit.join("token"))?;
     let token = token.trim();
 
     let source = kit.join("mod");
     let _ = std::fs::remove_dir_all(&source);
+    eprintln!("step: unpacking {} bytes", data.len());
     let content = unpack(&data, &source)?;
+    eprintln!("step: unpacked");
     let manifest = text(&source.join("horizon-mod.toml"))?;
     let parsed: toml::Table = manifest.parse().map_err(|e| format!("horizon-mod.toml: {e}"))?;
     let id = word(&parsed, "id").filter(|id| {
@@ -181,6 +185,7 @@ fn make(package: &Path, compile: &mut dyn FnMut(&[String]) -> bool) -> Result<St
     if native.is_some_and(|n| ["mixin", "bridge", "state", "loop", "module"].iter().any(|k| n.contains_key(*k))) {
         return Err("it changes the game's own code, which the console cannot do yet".into());
     }
+    eprintln!("step: reading its manifest");
     let cargo: toml::Table = text(&source.join("Cargo.toml"))?.parse().map_err(|e| format!("Cargo.toml: {e}"))?;
     let section = |name: &str| cargo.get(name).and_then(toml::Value::as_table);
     let package_table = section("package").ok_or("Cargo.toml has no [package]")?;
@@ -233,6 +238,7 @@ fn make(package: &Path, compile: &mut dyn FnMut(&[String]) -> bool) -> Result<St
     let object = format!("{work}/mod.o");
     let metadata = format!("{work}/lib{name}.rmeta");
     let first = command(format!("{source}/src/lib.rs"), &name, edition, format!("obj={object},metadata={metadata}"), &externs);
+    eprintln!("step: compiling");
     if !compile(&first) {
         return Err("the compiler refused it (see above)".into());
     }
