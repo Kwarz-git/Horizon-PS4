@@ -50,8 +50,13 @@ source = open(path).read()
 anchor = "   if (radv_device_fault_detection_enabled(device) || device->trace_bo)\n      radv_cmd_buffer_trace_emit(cmd_buffer);\n}\n"
 mark = """#ifdef __PS4__
    static int ps4_marks = -1;
-   if (ps4_marks < 0)
-      ps4_marks = access("/data/horizon/ps4-shaders", F_OK) == 0;
+   if (ps4_marks < 0) {
+      /* fopen, not access: with access, the console's reports had no mark at all. */
+      FILE *ps4_file = fopen("/data/horizon/ps4-shaders", "r");
+      ps4_marks = ps4_file != NULL;
+      if (ps4_file)
+         fclose(ps4_file);
+   }
    unsigned ps4_offset;
    void *ps4_mark;
    if (ps4_marks && !dgc && radv_cmd_buffer_upload_alloc(cmd_buffer, 4, &ps4_offset, &ps4_mark)) {
@@ -68,9 +73,15 @@ mark = """#ifdef __PS4__
 if "ps4_marks" not in source:
     assert source.count(anchor) == 1
     source = source.replace(anchor, mark + anchor)
-    source = source.replace('#include "radv_cmd_buffer.h"\n', '#include <unistd.h>\n#include "radv_cmd_buffer.h"\n', 1)
+    source = source.replace('#include "radv_cmd_buffer.h"\n', '#include <stdio.h>\n#include "radv_cmd_buffer.h"\n', 1)
     open(path, "w").write(source)
 PY
+
+# 0xffff1000 is a NOP of one dword. The report's walker read it as one of 16385, and so skipped
+# the whole of the game's command list.
+grep -q 'h == 0xffff1000' "$report" ||
+    sed -i '/^ps4_walk_ib(/,/^}/ s/^\( *\)if (type == 2) {$/\1if (h == 0xffff1000) {\n\1   i++;\n\1   continue;\n\1}\n&/' "$report"
+grep -q 'h == 0xffff1000' "$report"
 
 export CLANG_VER=18 PSB="$work" PS4_SYSROOT="$work/sysroot" PS4_KIT="$work/ps4-kit"
 bash "$work/ps4-kit/toolchain/prepare-sysroot.sh" > "$work/sysroot.log" 2>&1 ||
