@@ -1,0 +1,21 @@
+diff --git a/crates/horizon-mod-package/src/runtime.rs b/crates/horizon-mod-package/src/runtime.rs
+index 0bdfa1c6..baef84b2 100644
+--- a/crates/horizon-mod-package/src/runtime.rs
++++ b/crates/horizon-mod-package/src/runtime.rs
+@@ -45,8 +45,15 @@ impl Runtime {
+             return;
+         }
+         self.built.push(built);
++        // PS4: a mod the console compiled keeps its textures and data in a folder beside its file.
++        #[cfg(target_vendor = "scei")]
++        let path = Some(PathBuf::from("/data/horizon/native-mods").join(&manifest.id))
++            .filter(|folder| folder.join(crate::manifest::MANIFEST).is_file())
++            .unwrap_or_default();
++        #[cfg(not(target_vendor = "scei"))]
++        let path = PathBuf::new();
+         self.packages.push(AdjacentManifest {
+-            path: PathBuf::new(),
++            path,
+             manifest,
+             icon: None,
+         });

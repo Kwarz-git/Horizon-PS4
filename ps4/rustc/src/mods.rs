@@ -90,6 +90,7 @@ fn remove_others(wanted: &[PathBuf]) {
                 Err(why) => eprintln!("{}: not removed: {why}", path.display()),
             }
             let _ = std::fs::remove_file(path.with_extension("from"));
+            let _ = std::fs::remove_dir_all(path.with_extension(""));
         }
     }
 }
@@ -106,6 +107,20 @@ fn write(path: &Path, data: &[u8]) -> Result<(), String> {
     let fail = |e| format!("{}: {e}", path.display());
     std::fs::create_dir_all(path.parent().unwrap_or(Path::new("/"))).map_err(fail)?;
     std::fs::write(path, data).map_err(fail)
+}
+
+/// Copies a folder and all in it.
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    for entry in std::fs::read_dir(from).map_err(|e| e.to_string())?.flatten() {
+        let (from, to) = (entry.path(), to.join(entry.file_name()));
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            copy(&from, &to)?;
+        } else {
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// The sources of a package, unpacked into `to`; whether it also carries assets or data.
@@ -158,15 +173,14 @@ fn make(package: &Path, compile: &mut dyn FnMut(&[String]) -> bool) -> Result<St
         return Ok("already made".into());
     }
     let _ = std::fs::remove_file(&out);
+    // The folder the game reads the mod's textures and data from, made again with the file.
+    let beside = Path::new(OUT).join(&id);
+    let _ = std::fs::remove_dir_all(&beside);
 
     let native = parsed.get("native").and_then(toml::Value::as_table);
     if native.is_some_and(|n| ["mixin", "bridge", "state", "loop", "module"].iter().any(|k| n.contains_key(*k))) {
         return Err("it changes the game's own code, which the console cannot do yet".into());
     }
-    if content {
-        return Err("it carries textures or data, which the console cannot pack yet".into());
-    }
-
     let cargo: toml::Table = text(&source.join("Cargo.toml"))?.parse().map_err(|e| format!("Cargo.toml: {e}"))?;
     let section = |name: &str| cargo.get(name).and_then(toml::Value::as_table);
     let package_table = section("package").ok_or("Cargo.toml has no [package]")?;
@@ -285,6 +299,10 @@ pub fn {entry}() -> BuiltinMod {{
     let objects = [read(Path::new(&object))?, read(Path::new(&shim_object))?];
     let objects: Vec<&[u8]> = objects.iter().map(Vec::as_slice).collect();
     let file = hps4_link::link(&objects, &game, token, &entry)?;
+    if content {
+        let _ = std::fs::remove_dir_all(source.join("target"));
+        copy(&source, &beside)?;
+    }
     write(&out, &file)?;
     write(&note, from.as_bytes())?;
     Ok("made".into())
