@@ -1,7 +1,7 @@
 //! Rust's compiler as a console program, with Cranelift in place of LLVM: it makes the file the
 //! game loads for each Rust mod installed by the launcher (mods.rs), then starts the game. The
 //! launcher's package carries it: Play goes through it when a Rust mod is installed.
-//! What happened is in /data/horizon/modkit/log.txt.
+//! What happened, a crash included, is in /data/horizon_compiler.txt (build.rs).
 #![feature(proc_macro_internals)]
 #![allow(internal_features)]
 extern crate proc_macro;
@@ -12,45 +12,6 @@ extern crate rustc_metadata;
 extern crate rustc_proc_macro;
 
 mod mods;
-
-use std::os::fd::IntoRawFd;
-use std::sync::atomic::{AtomicI32, Ordering};
-
-unsafe extern "C" {
-    fn __real_write(fd: i32, from: *const u8, size: usize) -> isize;
-    fn __real_writev(fd: i32, vectors: *const u8, count: i32) -> isize;
-    fn fsync(fd: i32) -> i32;
-}
-
-/// Where what the compiler says goes: standard output and error lead nowhere on the console.
-static LOG: AtomicI32 = AtomicI32::new(-1);
-
-fn to_log(fd: i32) -> i32 {
-    let log = LOG.load(Ordering::Relaxed);
-    if (fd == 1 || fd == 2) && log >= 0 { log } else { fd }
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __wrap_write(fd: i32, from: *const u8, size: usize) -> isize {
-    unsafe {
-        let written = __real_write(to_log(fd), from, size);
-        if fd == 1 || fd == 2 {
-            fsync(to_log(fd));
-        }
-        written
-    }
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __wrap_writev(fd: i32, vectors: *const u8, count: i32) -> isize {
-    unsafe {
-        let written = __real_writev(to_log(fd), vectors, count);
-        if fd == 1 || fd == 2 {
-            fsync(to_log(fd));
-        }
-        written
-    }
-}
 
 struct WithCranelift;
 
@@ -125,8 +86,7 @@ fn main() {
     add_macros();
     let kit = std::path::Path::new(mods::KIT);
     let _ = std::fs::create_dir_all(kit);
-    let log = std::fs::File::create(kit.join("log.txt")).unwrap().into_raw_fd();
-    LOG.store(log, Ordering::Relaxed);
+    let _ = std::env::set_current_dir(kit);
     std::panic::set_hook(Box::new(|why| eprintln!("panic: {why}")));
     eprintln!("start");
     // The libraries match one build of the game: unpacked again when the package brings others.
@@ -190,17 +150,6 @@ extern "C" fn posix_spawn_file_actions_addchdir(_: *mut u8, _: *const u8) -> i32
 #[unsafe(no_mangle)]
 extern "C" fn posix_spawn_file_actions_addchdir_np(_: *mut u8, _: *const u8) -> i32 {
     78
-}
-
-// The console has no current directory to ask for: the compiler's is its own folder.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn getcwd(into: *mut u8, size: usize) -> *mut u8 {
-    let here = b"/data/horizon/modkit\0";
-    if into.is_null() || size < here.len() {
-        return std::ptr::null_mut();
-    }
-    unsafe { std::ptr::copy_nonoverlapping(here.as_ptr(), into, here.len()) };
-    into
 }
 
 // Unwinding (a compile error is one) needs the program's own error tables, which musl's walk of
