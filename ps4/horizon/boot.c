@@ -19,6 +19,7 @@ long __real_write(int fd, const void *buffer, size_t size);
 long __real_writev(int fd, const void *vectors, int count);
 int fsync(int fd);
 int close(int fd);
+long read(int fd, void *buffer, size_t size);
 int mkdir(const char *path, unsigned mode);
 int setenv(const char *name, const char *value, int overwrite);
 int atexit(void (*handler)(void));
@@ -635,7 +636,6 @@ static void leave(void) {
         for (;;) sleep(1);
 }
 
-long read(int fd, void *buffer, size_t size);
 long write(int fd, const void *buffer, size_t size);
 long lseek(int fd, long offset, int whence);
 int ftruncate(int fd, long length);
@@ -646,6 +646,32 @@ int rename(const char *from, const char *to);
 #ifdef IS_LAUNCHER
 #include "exectest.h"
 #endif
+
+/* Settings for tests, edited over FTP: one NAME=value a line in ps4-env.txt, so a driver or
+ * game option is tried without a new package. Lines starting with # are left out. */
+static void user_environment(void) {
+    static char text[2048];
+    int in = open(HOME "/ps4-env.txt", 0);
+    if (in < 0) return;
+    long got = read(in, text, sizeof text - 1);
+    close(in);
+    if (got <= 0) return;
+    text[got] = 0;
+    for (char *line = text, *next; *line; line = next) {
+        char *end = line, *equals = NULL;
+        while (*end && *end != '\n') {
+            if (*end == '=' && !equals) equals = end;
+            end++;
+        }
+        next = *end ? end + 1 : end;
+        while (end > line && (end[-1] == '\r' || end[-1] == ' ')) end--;
+        *end = 0;
+        if (*line == '#' || !equals || equals == line || equals >= end) continue;
+        *equals = 0;
+        setenv(line, equals + 1, 1);
+        say("boot: ps4-env.txt sets %s=%s", line, equals + 1);
+    }
+}
 
 int __wrap_main(int argc, char **argv) {
     /* Every start of a program writes a new report: the one before stays beside it. */
@@ -672,6 +698,7 @@ int __wrap_main(int argc, char **argv) {
     setenv("HORIZON_MSA_CLIENT_ID", "6c68e86d-8b17-496c-b8d2-328a680031e6", 0);
 #endif
     setenv("RUST_BACKTRACE", "1", 1);
+    user_environment();
     size_t flexible = 0;
     sceKernelAvailableFlexibleMemorySize(&flexible);
     say("boot: %zu KiB of flexible memory free", flexible / 1024);
