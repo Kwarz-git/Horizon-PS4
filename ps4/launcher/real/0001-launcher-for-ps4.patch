@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-mod-package/src/lib.rs b/crates/horizon-mod-package/src/lib.rs
-index 42624a9b..f49a4693 100644
+index 4926314b..04827b07 100644
 --- a/crates/horizon-mod-package/src/lib.rs
 +++ b/crates/horizon-mod-package/src/lib.rs
-@@ -7,7 +7,7 @@ pub mod enabled;
+@@ -12,7 +12,7 @@ pub mod enabled;
  pub mod game_identity;
  #[cfg(all(
      feature = "runtime-process",
@@ -11,7 +11,7 @@ index 42624a9b..f49a4693 100644
  ))]
  pub mod holder;
  pub mod icon;
-@@ -20,7 +20,7 @@ pub mod junction;
+@@ -25,7 +25,7 @@ pub mod junction;
  pub mod layouts;
  #[cfg(all(
      feature = "runtime-process",
@@ -38,7 +38,7 @@ index c63d54e6..acf1ce60 100644
      let uid = TEST_PEER_UID.with(|source| source.get().unwrap_or(uid));
      check_peer_uid(uid)
 diff --git a/crates/horizon-release-sign/src/dist_store.rs b/crates/horizon-release-sign/src/dist_store.rs
-index 61b03213..dbb920a5 100644
+index 8bf5a014..14da97d0 100644
 --- a/crates/horizon-release-sign/src/dist_store.rs
 +++ b/crates/horizon-release-sign/src/dist_store.rs
 @@ -85,6 +85,10 @@ pub fn private_dir(dir: &Path, anchor: &Anchor) -> Result<(), String> {
@@ -53,7 +53,7 @@ index 61b03213..dbb920a5 100644
      {
          use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 diff --git a/launcher/Cargo.lock b/launcher/Cargo.lock
-index 48eb9042..1bf75f12 100644
+index 807c6672..87c81bdb 100644
 --- a/launcher/Cargo.lock
 +++ b/launcher/Cargo.lock
 @@ -12,76 +12,6 @@ dependencies = [
@@ -155,7 +155,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "aho-corasick"
  version = "1.1.5"
-@@ -291,12 +206,6 @@ version = "0.7.9"
+@@ -310,12 +225,6 @@ version = "0.7.9"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
  
@@ -168,7 +168,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "as-slice"
  version = "0.2.1"
-@@ -322,15 +231,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -341,15 +250,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "fb8421aaa9644a5faf26735f258b669b15f063313ef8f8e2bdb28912a1a6f111"
  dependencies = [
   "enumflags2",
@@ -185,7 +185,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -411,17 +315,6 @@ dependencies = [
+@@ -430,17 +334,6 @@ dependencies = [
   "pin-project-lite",
  ]
  
@@ -203,7 +203,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "async-process"
  version = "2.6.0"
-@@ -498,43 +391,6 @@ version = "1.1.2"
+@@ -517,43 +410,6 @@ version = "1.1.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
  
@@ -247,7 +247,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "autocfg"
  version = "1.5.1"
-@@ -584,28 +440,6 @@ dependencies = [
+@@ -603,28 +459,6 @@ dependencies = [
   "arrayvec",
  ]
  
@@ -276,7 +276,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "backtrace"
  version = "0.3.77"
-@@ -724,22 +558,13 @@ dependencies = [
+@@ -743,22 +577,13 @@ dependencies = [
   "generic-array",
  ]
  
@@ -300,7 +300,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -835,30 +660,6 @@ version = "0.2.3"
+@@ -854,30 +679,6 @@ version = "0.2.3"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "cd17eb909a8c6a894926bfcc3400a4bb0e732f5a57d37b1f14e8b29e329bace8"
  
@@ -331,7 +331,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "cap-fs-ext"
  version = "3.4.6"
-@@ -916,24 +717,6 @@ dependencies = [
+@@ -935,24 +736,6 @@ dependencies = [
   "cipher",
  ]
  
@@ -356,7 +356,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "cc"
  version = "1.14.0"
-@@ -1082,7 +865,7 @@ version = "4.6.9"
+@@ -1107,7 +890,7 @@ version = "4.6.9"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "b4c174f11f949b9ca8c60580925e282b9cbd5454750e506f08648b2038080cd7"
  dependencies = [
@@ -365,7 +365,7 @@ index 48eb9042..1bf75f12 100644
   "proc-macro2",
   "quote",
   "syn 3.0.10",
-@@ -1094,15 +877,6 @@ version = "1.1.2"
+@@ -1119,15 +902,6 @@ version = "1.1.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
  
@@ -381,7 +381,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "cobs"
  version = "0.3.0"
-@@ -1122,7 +896,7 @@ dependencies = [
+@@ -1147,7 +921,7 @@ dependencies = [
   "block",
   "cocoa-foundation",
   "core-foundation 0.9.4",
@@ -390,7 +390,7 @@ index 48eb9042..1bf75f12 100644
   "foreign-types",
   "libc",
   "objc",
-@@ -1137,7 +911,7 @@ dependencies = [
+@@ -1162,7 +936,7 @@ dependencies = [
   "bitflags 1.3.2",
   "block",
   "core-foundation 0.9.4",
@@ -399,7 +399,7 @@ index 48eb9042..1bf75f12 100644
   "libc",
   "objc",
  ]
-@@ -1174,35 +948,6 @@ dependencies = [
+@@ -1209,35 +983,6 @@ dependencies = [
   "crossbeam-utils",
  ]
  
@@ -435,7 +435,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "constant_time_eq"
  version = "0.6.2"
-@@ -1264,20 +1009,7 @@ checksum = "c07782be35f9e1140080c6b96f0d44b739e2278479f64e02fdab4e32dfd8b081"
+@@ -1299,20 +1044,7 @@ checksum = "c07782be35f9e1140080c6b96f0d44b739e2278479f64e02fdab4e32dfd8b081"
  dependencies = [
   "bitflags 1.3.2",
   "core-foundation 0.9.4",
@@ -457,7 +457,7 @@ index 48eb9042..1bf75f12 100644
   "foreign-types",
   "libc",
  ]
-@@ -1290,7 +1022,7 @@ checksum = "32eb7c354ae9f6d437a6039099ce7ecd049337a8109b23d73e48e8ffba8e9cd5"
+@@ -1325,7 +1057,7 @@ checksum = "32eb7c354ae9f6d437a6039099ce7ecd049337a8109b23d73e48e8ffba8e9cd5"
  dependencies = [
   "bitflags 2.13.2",
   "core-foundation 0.9.4",
@@ -466,7 +466,7 @@ index 48eb9042..1bf75f12 100644
   "foreign-types",
   "libc",
  ]
-@@ -1306,29 +1038,6 @@ dependencies = [
+@@ -1341,29 +1073,6 @@ dependencies = [
   "libc",
  ]
  
@@ -496,7 +496,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "core_detect"
  version = "1.0.0"
-@@ -1481,16 +1190,6 @@ dependencies = [
+@@ -1516,16 +1225,6 @@ dependencies = [
   "typenum",
  ]
  
@@ -513,7 +513,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "cty"
  version = "0.2.2"
-@@ -1530,12 +1229,6 @@ version = "0.3.2"
+@@ -1565,12 +1264,6 @@ version = "0.3.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
  
@@ -526,7 +526,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "derive_more"
  version = "2.1.1"
-@@ -1603,8 +1296,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1638,8 +1331,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38"
  dependencies = [
   "bitflags 2.13.2",
@@ -536,7 +536,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -1636,30 +1328,12 @@ dependencies = [
+@@ -1671,30 +1363,12 @@ dependencies = [
   "litrs",
  ]
  
@@ -567,7 +567,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "dyn-clone"
  version = "1.0.20"
-@@ -1681,7 +1355,7 @@ dependencies = [
+@@ -1716,7 +1390,7 @@ dependencies = [
   "cc",
   "memchr",
   "rustc_version",
@@ -576,7 +576,7 @@ index 48eb9042..1bf75f12 100644
   "vswhom",
   "winreg",
  ]
-@@ -1698,20 +1372,6 @@ version = "0.6.1"
+@@ -1733,20 +1407,6 @@ version = "0.6.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
  
@@ -597,7 +597,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "endi"
  version = "1.1.1"
-@@ -1874,17 +1534,6 @@ version = "0.2.9"
+@@ -1909,17 +1569,6 @@ version = "0.2.9"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
  
@@ -615,7 +615,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "filetime"
  version = "0.2.30"
-@@ -1924,12 +1573,6 @@ version = "0.9.0"
+@@ -1959,12 +1608,6 @@ version = "0.9.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
  
@@ -628,7 +628,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "float_next_after"
  version = "1.0.0"
-@@ -2054,17 +1697,6 @@ dependencies = [
+@@ -2089,17 +1732,6 @@ dependencies = [
   "gimli 0.33.0",
  ]
  
@@ -646,7 +646,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "fs-set-times"
  version = "0.20.4"
-@@ -2277,8 +1909,6 @@ dependencies = [
+@@ -2312,8 +1944,6 @@ dependencies = [
  [[package]]
  name = "gilrs-core"
  version = "0.6.8"
@@ -655,7 +655,7 @@ index 48eb9042..1bf75f12 100644
  dependencies = [
   "inotify",
   "js-sys",
-@@ -2292,7 +1922,7 @@ dependencies = [
+@@ -2327,7 +1957,7 @@ dependencies = [
   "vec_map",
   "wasm-bindgen",
   "web-sys",
@@ -664,7 +664,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -2375,6 +2005,7 @@ dependencies = [
+@@ -2410,6 +2040,7 @@ dependencies = [
   "backtrace",
   "bitflags 2.13.2",
   "chrono",
@@ -672,7 +672,7 @@ index 48eb9042..1bf75f12 100644
   "derive_more",
   "embed-resource",
   "etagere",
-@@ -2390,6 +2021,7 @@ dependencies = [
+@@ -2425,6 +2056,7 @@ dependencies = [
   "gpui-pre-shared-string",
   "gpui-pre-sum-tree",
   "gpui-pre-util",
@@ -680,7 +680,7 @@ index 48eb9042..1bf75f12 100644
   "heapless",
   "icu_segmenter",
   "image",
-@@ -2433,138 +2065,13 @@ dependencies = [
+@@ -2468,138 +2100,13 @@ dependencies = [
   "zed-scap",
  ]
  
@@ -820,7 +820,7 @@ index 48eb9042..1bf75f12 100644
   "proc-macro2",
   "quote",
   "syn 2.0.119",
-@@ -2573,47 +2080,13 @@ dependencies = [
+@@ -2608,47 +2115,13 @@ dependencies = [
  [[package]]
  name = "gpui-fast-platform"
  version = "0.1.15"
@@ -868,7 +868,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -2640,141 +2113,6 @@ dependencies = [
+@@ -2675,141 +2148,6 @@ dependencies = [
   "unicode-segmentation",
   "web-sys",
   "wgpu",
@@ -1010,7 +1010,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -2830,41 +2168,6 @@ dependencies = [
+@@ -2865,41 +2203,6 @@ dependencies = [
   "url",
  ]
  
@@ -1052,7 +1052,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "gpui-pre-refineable"
  version = "0.3.12"
-@@ -2887,7 +2190,6 @@ dependencies = [
+@@ -2922,7 +2225,6 @@ dependencies = [
   "futures",
   "parking_lot",
   "rand 0.9.5",
@@ -1060,7 +1060,7 @@ index 48eb9042..1bf75f12 100644
   "web-time",
  ]
  
-@@ -2975,12 +2277,6 @@ dependencies = [
+@@ -3010,12 +2312,6 @@ dependencies = [
   "byteorder",
  ]
  
@@ -1073,7 +1073,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "hashbrown"
  version = "0.15.5"
-@@ -3012,6 +2308,16 @@ dependencies = [
+@@ -3047,6 +2343,16 @@ dependencies = [
   "serde_core",
  ]
  
@@ -1090,7 +1090,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "heapless"
  version = "0.9.4"
-@@ -3022,12 +2328,6 @@ dependencies = [
+@@ -3057,12 +2363,6 @@ dependencies = [
   "stable_deref_trait",
  ]
  
@@ -1103,7 +1103,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "heck"
  version = "0.5.0"
-@@ -3074,7 +2374,7 @@ version = "0.1.0"
+@@ -3109,7 +2409,7 @@ version = "0.1.0"
  dependencies = [
   "serde",
   "serde_json",
@@ -1112,7 +1112,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -3086,7 +2386,7 @@ dependencies = [
+@@ -3121,7 +2421,7 @@ dependencies = [
   "log",
   "serde",
   "sha2",
@@ -1121,7 +1121,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -3221,7 +2521,7 @@ dependencies = [
+@@ -3273,7 +2573,7 @@ dependencies = [
   "image",
   "keyring",
   "libc",
@@ -1130,7 +1130,7 @@ index 48eb9042..1bf75f12 100644
   "object 0.39.1",
   "oo7",
   "png 0.18.1",
-@@ -3244,7 +2544,7 @@ dependencies = [
+@@ -3296,7 +2596,7 @@ dependencies = [
   "tar",
   "tempfile",
   "tokio",
@@ -1139,7 +1139,7 @@ index 48eb9042..1bf75f12 100644
   "trash",
   "ureq",
   "webpki-roots 1.0.12",
-@@ -3264,7 +2564,7 @@ dependencies = [
+@@ -3317,7 +2617,7 @@ dependencies = [
   "gpui-fast",
   "horizon-theme",
   "image",
@@ -1148,7 +1148,7 @@ index 48eb9042..1bf75f12 100644
   "windows-sys 0.61.2",
  ]
  
-@@ -3279,7 +2579,7 @@ dependencies = [
+@@ -3332,7 +2632,7 @@ dependencies = [
  name = "horizon-mod-api-gen"
  version = "0.1.0"
  dependencies = [
@@ -1157,7 +1157,7 @@ index 48eb9042..1bf75f12 100644
   "horizon-game-discovery",
   "horizon-mod-source",
   "horizon-mod-surface",
-@@ -3290,7 +2590,7 @@ dependencies = [
+@@ -3343,7 +2643,7 @@ dependencies = [
   "serde_json",
   "sha2",
   "syn 2.0.119",
@@ -1166,7 +1166,7 @@ index 48eb9042..1bf75f12 100644
   "wit-parser",
  ]
  
-@@ -3328,7 +2628,7 @@ dependencies = [
+@@ -3381,7 +2681,7 @@ dependencies = [
   "socket2 0.6.7",
   "subtle",
   "tar",
@@ -1175,7 +1175,7 @@ index 48eb9042..1bf75f12 100644
   "wasmparser",
   "windows-sys 0.61.2",
   "xz4rust",
-@@ -3431,7 +2731,7 @@ dependencies = [
+@@ -3484,7 +2784,7 @@ dependencies = [
   "serde_json",
   "sha1",
   "sha2",
@@ -1184,7 +1184,7 @@ index 48eb9042..1bf75f12 100644
   "ureq",
   "url",
   "zip",
-@@ -3514,8 +2814,8 @@ dependencies = [
+@@ -3568,8 +2868,8 @@ dependencies = [
   "horizon-platform",
   "rustix",
   "serde",
@@ -1195,7 +1195,7 @@ index 48eb9042..1bf75f12 100644
   "windows-sys 0.61.2",
  ]
  
-@@ -3529,7 +2829,7 @@ dependencies = [
+@@ -3583,7 +2883,7 @@ dependencies = [
   "serde",
   "serde_json",
   "sha2",
@@ -1204,7 +1204,7 @@ index 48eb9042..1bf75f12 100644
   "unicode-ident",
   "zip",
  ]
-@@ -4032,7 +3332,7 @@ dependencies = [
+@@ -4086,7 +3386,7 @@ dependencies = [
   "socket2 0.6.7",
   "widestring",
   "windows-link 0.101.0",
@@ -1213,7 +1213,7 @@ index 48eb9042..1bf75f12 100644
   "windows-result 0.101.0",
  ]
  
-@@ -4042,25 +3342,6 @@ version = "2.12.3"
+@@ -4096,25 +3396,6 @@ version = "2.12.3"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
  
@@ -1239,7 +1239,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "is_terminal_polyfill"
  version = "1.70.2"
-@@ -4303,18 +3584,6 @@ version = "0.1.1"
+@@ -4402,18 +3683,6 @@ version = "0.1.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "d4a5ff6bcca6c4867b1c4fd4ef63e4db7436ef363e0ad7531d1558856bae64f4"
  
@@ -1258,10 +1258,14 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "linux-raw-sys"
  version = "0.12.1"
-@@ -4481,34 +3750,14 @@ checksum = "fd4872650e70dc907dd4f7ebc449d7d657a0d2658e423b2e724970870bbbf75b"
- dependencies = [
-  "float_next_after",
-  "lyon_path",
+@@ -4576,38 +3845,18 @@ dependencies = [
+ name = "lyon_tessellation"
+ version = "1.0.23"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "fd4872650e70dc907dd4f7ebc449d7d657a0d2658e423b2e724970870bbbf75b"
+-dependencies = [
+- "float_next_after",
+- "lyon_path",
 - "num-traits",
 -]
 -
@@ -1283,6 +1287,10 @@ index 48eb9042..1bf75f12 100644
 - "objc2-foundation 0.3.2",
 - "time",
 - "uuid",
++checksum = "fd4872650e70dc907dd4f7ebc449d7d657a0d2658e423b2e724970870bbbf75b"
++dependencies = [
++ "float_next_after",
++ "lyon_path",
 + "num-traits",
  ]
  
@@ -1297,7 +1305,7 @@ index 48eb9042..1bf75f12 100644
  
  [[package]]
  name = "malloc_buf"
-@@ -4676,12 +3925,6 @@ dependencies = [
+@@ -4775,12 +4024,6 @@ dependencies = [
   "target-features",
  ]
  
@@ -1310,7 +1318,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "naga"
  version = "30.0.2"
-@@ -4822,20 +4065,6 @@ version = "0.3.0"
+@@ -4942,20 +4185,6 @@ version = "0.3.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
  
@@ -1331,7 +1339,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "ntapi"
  version = "0.4.3"
-@@ -4895,12 +4124,6 @@ dependencies = [
+@@ -5015,12 +4244,6 @@ dependencies = [
   "num-traits",
  ]
  
@@ -1344,7 +1352,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "num-derive"
  version = "0.4.2"
-@@ -4983,22 +4206,6 @@ dependencies = [
+@@ -5125,22 +4348,6 @@ dependencies = [
   "objc_id",
  ]
  
@@ -1367,7 +1375,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "objc2"
  version = "0.6.5"
-@@ -5008,22 +4215,6 @@ dependencies = [
+@@ -5150,22 +4357,6 @@ dependencies = [
   "objc2-encode",
  ]
  
@@ -1390,7 +1398,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "objc2-app-kit"
  version = "0.3.2"
-@@ -5031,23 +4222,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5173,23 +4364,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
  dependencies = [
   "bitflags 2.13.2",
@@ -1416,7 +1424,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5057,10 +4233,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5199,10 +4375,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
  dependencies = [
   "bitflags 2.13.2",
@@ -1428,7 +1436,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5069,35 +4243,12 @@ version = "0.3.2"
+@@ -5211,35 +4385,12 @@ version = "0.3.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e022c9d066895efa1345f8e33e584b9f958da2fd4cd116792e15e07e4720a807"
  dependencies = [
@@ -1465,7 +1473,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "objc2-core-video"
  version = "0.3.2"
-@@ -5105,11 +4256,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5247,11 +4398,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "d425caf1df73233f29fd8a5c3e5edbc30d2d4307870f802d18f00d83dc5141a6"
  dependencies = [
   "bitflags 2.13.2",
@@ -1477,7 +1485,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5118,18 +4265,6 @@ version = "4.1.0"
+@@ -5260,18 +4407,6 @@ version = "4.1.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "ef25abbcd74fb2609453eb695bd2f860d389e457f67dc17cafc8b8cbc89d0c33"
  
@@ -1496,7 +1504,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "objc2-foundation"
  version = "0.3.2"
-@@ -5137,9 +4272,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5279,9 +4414,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
  dependencies = [
   "bitflags 2.13.2",
@@ -1507,7 +1515,7 @@ index 48eb9042..1bf75f12 100644
   "objc2-core-foundation",
  ]
  
-@@ -5161,22 +4294,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5303,22 +4436,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "180788110936d59bab6bd83b6060ffdfffb3b922ba1396b312ae795e1de9d81d"
  dependencies = [
   "bitflags 2.13.2",
@@ -1531,7 +1539,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "objc2-metal"
  version = "0.3.2"
-@@ -5184,23 +4305,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5326,23 +4447,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "a0125f776a10d00af4152d74616409f0d4a2053a6f57fa5b7d6aa2854ac04794"
  dependencies = [
   "bitflags 2.13.2",
@@ -1558,7 +1566,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5210,56 +4317,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -5352,56 +4459,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "96c1358452b371bf9f104e21ec536d37a650eb10f7ee379fff67d2e08d537f1f"
  dependencies = [
   "bitflags 2.13.2",
@@ -1618,7 +1626,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5339,8 +4401,8 @@ dependencies = [
+@@ -5481,8 +4543,8 @@ dependencies = [
   "serde_bytes",
   "sha2",
   "subtle",
@@ -1629,7 +1637,7 @@ index 48eb9042..1bf75f12 100644
   "zeroize",
   "zvariant",
  ]
-@@ -5357,16 +4419,6 @@ version = "0.3.1"
+@@ -5499,16 +4561,6 @@ version = "0.3.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
  
@@ -1646,7 +1654,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "openssl-probe"
  version = "0.1.6"
-@@ -5465,25 +4517,6 @@ version = "0.1.1"
+@@ -5607,25 +4659,6 @@ version = "0.1.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "35fb2e5f958ec131621fdd531e9fc186ed768cbe395337403ae56c17a74c68ec"
  
@@ -1672,7 +1680,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "pbkdf2"
  version = "0.12.2"
-@@ -5552,18 +4585,7 @@ version = "0.11.3"
+@@ -5694,18 +4727,7 @@ version = "0.11.3"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "1fd6780a80ae0c52cc120a26a1a42c1ae51b247a253e4e06113d23d2c2edd078"
  dependencies = [
@@ -1692,7 +1700,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5572,8 +4594,8 @@ version = "0.11.3"
+@@ -5714,8 +4736,8 @@ version = "0.11.3"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "aef8048c789fa5e851558d709946d6d79a8ff88c0440c587967f8e94bfb1216a"
  dependencies = [
@@ -1703,7 +1711,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5582,33 +4604,10 @@ version = "0.11.3"
+@@ -5724,33 +4746,10 @@ version = "0.11.3"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "3c80231409c20246a13fddb31776fb942c38553c51e871f8cbd687a4cfb5843d"
  dependencies = [
@@ -1738,7 +1746,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "phf_shared"
  version = "0.11.3"
-@@ -5618,15 +4617,6 @@ dependencies = [
+@@ -5760,15 +4759,6 @@ dependencies = [
   "siphasher",
  ]
  
@@ -1754,7 +1762,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "pico-args"
  version = "0.5.0"
-@@ -5829,12 +4819,6 @@ dependencies = [
+@@ -5971,12 +4961,6 @@ dependencies = [
   "zerovec",
  ]
  
@@ -1767,7 +1775,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "ppv-lite86"
  version = "0.2.21"
-@@ -5876,7 +4860,7 @@ version = "3.5.0"
+@@ -6018,7 +5002,7 @@ version = "3.5.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
  dependencies = [
@@ -1776,7 +1784,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -5956,7 +4940,7 @@ version = "0.14.6"
+@@ -6098,7 +5082,7 @@ version = "0.14.6"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "b6e4d69d0fa3e7f6f9cf6b53a0e83e4fc99ba3586f65ce166cff30bd13bb4ad2"
  dependencies = [
@@ -1785,7 +1793,7 @@ index 48eb9042..1bf75f12 100644
   "itertools 0.15.0",
   "log",
   "multimap",
-@@ -6322,10 +5306,10 @@ version = "1.1.0"
+@@ -6464,10 +5448,10 @@ version = "1.1.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "40d213455a5f1dc59214213c7330e074ddf8114c9a42411eb890c767357ce135"
  dependencies = [
@@ -1799,7 +1807,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -6592,7 +5576,6 @@ version = "0.23.49"
+@@ -6734,7 +5718,6 @@ version = "0.23.49"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
  dependencies = [
@@ -1807,7 +1815,7 @@ index 48eb9042..1bf75f12 100644
   "log",
   "once_cell",
   "ring",
-@@ -6652,7 +5635,6 @@ version = "0.103.17"
+@@ -6794,7 +5777,6 @@ version = "0.103.17"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
  dependencies = [
@@ -1815,7 +1823,7 @@ index 48eb9042..1bf75f12 100644
   "ring",
   "rustls-pki-types",
   "untrusted",
-@@ -6753,12 +5735,6 @@ dependencies = [
+@@ -6895,12 +5877,6 @@ dependencies = [
   "syn 3.0.10",
  ]
  
@@ -1828,7 +1836,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "scopeguard"
  version = "1.2.0"
-@@ -6923,15 +5899,6 @@ dependencies = [
+@@ -7065,15 +6041,6 @@ dependencies = [
   "syn 3.0.10",
  ]
  
@@ -1844,7 +1852,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "serde_spanned"
  version = "1.1.3"
-@@ -6964,12 +5931,6 @@ dependencies = [
+@@ -7106,12 +6073,6 @@ dependencies = [
   "digest",
  ]
  
@@ -1857,20 +1865,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "sha2"
  version = "0.10.9"
-@@ -7009,12 +5970,6 @@ version = "0.1.1"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "f48ea32978b7ad365bd1ecce83827746d5d50dc006a8c85112b7acc3c716e3e7"
- 
--[[package]]
--name = "simdutf8"
--version = "0.1.5"
--source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
--
- [[package]]
- name = "simplecss"
- version = "0.2.2"
-@@ -7071,23 +6026,6 @@ version = "1.16.6"
+@@ -7222,23 +6183,6 @@ version = "1.16.6"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
  
@@ -1894,7 +1889,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "smol_str"
  version = "0.3.7"
-@@ -7209,7 +6147,7 @@ version = "0.28.0"
+@@ -7360,7 +6304,7 @@ version = "0.28.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "ab85eea0270ee17587ed4156089e10b9e6880ee688791d45a905f5b1ca36f664"
  dependencies = [
@@ -1903,7 +1898,7 @@ index 48eb9042..1bf75f12 100644
   "proc-macro2",
   "quote",
   "syn 2.0.119",
-@@ -7352,17 +6290,6 @@ version = "0.1.6"
+@@ -7503,17 +6447,6 @@ version = "0.1.6"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "c1bbb9f3c5c463a01705937a24fdabc5047929ac764b2d5b9cf681c1f5041ed5"
  
@@ -1921,7 +1916,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "tempfile"
  version = "3.27.0"
-@@ -7439,34 +6366,6 @@ dependencies = [
+@@ -7590,34 +6523,6 @@ dependencies = [
   "zune-jpeg",
  ]
  
@@ -1956,7 +1951,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "tiny-skia"
  version = "0.11.4"
-@@ -7523,8 +6422,6 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+@@ -7674,8 +6579,6 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
  [[package]]
  name = "tokio"
  version = "1.54.2"
@@ -1965,7 +1960,7 @@ index 48eb9042..1bf75f12 100644
  dependencies = [
   "bytes",
   "libc",
-@@ -7569,40 +6466,19 @@ dependencies = [
+@@ -7720,40 +6623,19 @@ dependencies = [
   "tokio",
  ]
  
@@ -2013,7 +2008,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -7614,20 +6490,6 @@ dependencies = [
+@@ -7765,20 +6647,6 @@ dependencies = [
   "serde_core",
  ]
  
@@ -2034,7 +2029,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "toml_edit"
  version = "0.25.21+spec-1.1.0"
-@@ -7635,10 +6497,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -7786,10 +6654,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
  dependencies = [
   "indexmap",
@@ -2047,7 +2042,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -7647,15 +6509,9 @@ version = "1.1.7+spec-1.1.0"
+@@ -7798,15 +6666,9 @@ version = "1.1.7+spec-1.1.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
  dependencies = [
@@ -2064,7 +2059,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "toml_writer"
  version = "1.2.0+spec-1.1.0"
-@@ -7713,7 +6569,6 @@ version = "0.1.44"
+@@ -7864,7 +6726,6 @@ version = "0.1.44"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
  dependencies = [
@@ -2072,7 +2067,7 @@ index 48eb9042..1bf75f12 100644
   "pin-project-lite",
   "tracing-attributes",
   "tracing-core",
-@@ -7745,8 +6600,8 @@ dependencies = [
+@@ -7896,8 +6757,8 @@ dependencies = [
   "jiff",
   "libc",
   "log",
@@ -2083,7 +2078,7 @@ index 48eb9042..1bf75f12 100644
   "once_cell",
   "percent-encoding",
   "scopeguard",
-@@ -7877,7 +6732,7 @@ version = "2.0.0"
+@@ -8028,7 +6889,7 @@ version = "2.0.0"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "d189085656ca1203291e965444e7f6a2723fbdd1dd9f34f8482e79bafd8338a0"
  dependencies = [
@@ -2092,7 +2087,7 @@ index 48eb9042..1bf75f12 100644
   "unicode_names2_generator",
  ]
  
-@@ -8001,7 +6856,6 @@ dependencies = [
+@@ -8152,7 +7013,6 @@ dependencies = [
   "getrandom 0.4.4",
   "js-sys",
   "serde_core",
@@ -2100,7 +2095,7 @@ index 48eb9042..1bf75f12 100644
   "wasm-bindgen",
  ]
  
-@@ -8165,18 +7019,6 @@ dependencies = [
+@@ -8316,18 +7176,6 @@ dependencies = [
   "web-sys",
  ]
  
@@ -2119,7 +2114,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "wasmparser"
  version = "0.261.0"
-@@ -8190,93 +7032,6 @@ dependencies = [
+@@ -8341,93 +7189,6 @@ dependencies = [
   "serde",
  ]
  
@@ -2213,7 +2208,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "wayland-sys"
  version = "0.31.11"
-@@ -8437,15 +7192,13 @@ dependencies = [
+@@ -8588,15 +7349,13 @@ dependencies = [
  [[package]]
  name = "wgpu-hal"
  version = "30.0.2"
@@ -2230,7 +2225,7 @@ index 48eb9042..1bf75f12 100644
   "bytemuck",
   "cfg-if",
   "cfg_aliases",
-@@ -8461,12 +7214,12 @@ dependencies = [
+@@ -8612,12 +7371,12 @@ dependencies = [
   "naga 30.0.2",
   "naga-types 30.0.2",
   "ndk-sys",
@@ -2247,7 +2242,7 @@ index 48eb9042..1bf75f12 100644
   "once_cell",
   "ordered-float",
   "parking_lot",
-@@ -8770,17 +7523,6 @@ dependencies = [
+@@ -8927,17 +7686,6 @@ dependencies = [
   "windows-link 0.2.1",
  ]
  
@@ -2265,7 +2260,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "windows-registry"
  version = "0.101.0"
-@@ -8975,15 +7717,6 @@ dependencies = [
+@@ -9156,15 +7904,6 @@ dependencies = [
   "windows-link 0.2.1",
  ]
  
@@ -2280,8 +2275,8 @@ index 48eb9042..1bf75f12 100644
 -
  [[package]]
  name = "windows_aarch64_gnullvm"
- version = "0.48.5"
-@@ -9122,15 +7855,6 @@ version = "0.53.1"
+ version = "0.42.2"
+@@ -9345,15 +8084,6 @@ version = "0.53.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650"
  
@@ -2297,7 +2292,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "winnow"
  version = "1.0.5"
-@@ -9156,7 +7880,7 @@ version = "0.1.34"
+@@ -9379,7 +8109,7 @@ version = "0.1.34"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
  dependencies = [
@@ -2306,7 +2301,7 @@ index 48eb9042..1bf75f12 100644
   "version_check",
  ]
  
-@@ -9170,15 +7894,6 @@ dependencies = [
+@@ -9393,15 +8123,6 @@ dependencies = [
   "windows-sys 0.101.0",
  ]
  
@@ -2322,7 +2317,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "wit-bindgen"
  version = "0.57.1"
-@@ -9226,12 +7941,9 @@ version = "0.13.2"
+@@ -9449,12 +8170,9 @@ version = "0.13.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
  dependencies = [
@@ -2335,7 +2330,7 @@ index 48eb9042..1bf75f12 100644
  ]
  
  [[package]]
-@@ -9252,48 +7964,6 @@ dependencies = [
+@@ -9475,48 +8193,6 @@ dependencies = [
   "x11",
  ]
  
@@ -2384,7 +2379,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "xml-rs"
  version = "0.8.29"
-@@ -9330,17 +8000,6 @@ version = "0.2.2"
+@@ -9553,17 +8229,6 @@ version = "0.2.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
  
@@ -2402,7 +2397,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "yoke"
  version = "0.8.4"
-@@ -9393,63 +8052,12 @@ dependencies = [
+@@ -9616,63 +8281,12 @@ dependencies = [
   "uds_windows",
   "uuid",
   "windows-sys 0.61.2",
@@ -2468,7 +2463,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "zbus_macros"
  version = "5.19.0"
-@@ -9465,18 +8073,6 @@ dependencies = [
+@@ -9688,18 +8302,6 @@ dependencies = [
   "zvariant_utils",
  ]
  
@@ -2487,7 +2482,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "zbus_names"
  version = "4.3.5"
-@@ -9484,32 +8080,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -9707,32 +8309,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "812a12be4ead7a59e18ea8f047d08add0066b73bc62fc1467066a2472ae088dd"
  dependencies = [
   "serde",
@@ -2521,7 +2516,7 @@ index 48eb9042..1bf75f12 100644
   "zvariant",
  ]
  
-@@ -9522,31 +8093,6 @@ dependencies = [
+@@ -9745,31 +8322,6 @@ dependencies = [
   "serde",
  ]
  
@@ -2553,7 +2548,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "zed-scap"
  version = "0.0.8-zed"
-@@ -9569,20 +8115,6 @@ dependencies = [
+@@ -9792,20 +8344,6 @@ dependencies = [
   "xcb",
  ]
  
@@ -2574,7 +2569,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "zeno"
  version = "0.3.3"
-@@ -9717,16 +8249,6 @@ version = "1.0.23"
+@@ -9940,16 +8478,6 @@ version = "1.0.23"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
  
@@ -2591,7 +2586,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "zopfli"
  version = "0.8.4"
-@@ -9739,19 +8261,6 @@ dependencies = [
+@@ -9962,19 +8490,6 @@ dependencies = [
   "simd-adler32",
  ]
  
@@ -2611,7 +2606,7 @@ index 48eb9042..1bf75f12 100644
  [[package]]
  name = "zune-core"
  version = "0.5.4"
-@@ -9786,7 +8295,7 @@ dependencies = [
+@@ -10009,7 +8524,7 @@ dependencies = [
   "enumflags2",
   "serde",
   "serde_bytes",
@@ -2620,7 +2615,7 @@ index 48eb9042..1bf75f12 100644
   "zcheapstr",
   "zvariant_derive",
   "zvariant_utils",
-@@ -9815,5 +8324,10 @@ dependencies = [
+@@ -10038,5 +8553,10 @@ dependencies = [
   "quote",
   "serde",
   "syn 3.0.10",
@@ -2633,19 +2628,19 @@ index 48eb9042..1bf75f12 100644
 +version = "0.1.15"
 +source = "git+https://github.com/horizon-rust/gpui-fast.git?rev=7d6482e88564f1feffbe600a37873a09daa716d3#7d6482e88564f1feffbe600a37873a09daa716d3"
 diff --git a/launcher/Cargo.toml b/launcher/Cargo.toml
-index d9a387aa..e39171a3 100644
+index b8735f8b..7ab663bf 100644
 --- a/launcher/Cargo.toml
 +++ b/launcher/Cargo.toml
-@@ -18,7 +18,7 @@ object = { version = "0.39", default-features = false, features = ["read_core",
- gpui = { package = "gpui-fast", version = "0.1.15" }
- gpui_platform = { package = "gpui-fast-platform", version = "0.1.15", features = ["wayland", "x11", "font-kit"] }
+@@ -13,7 +13,7 @@ horizon-modrinth = { path = "../crates/horizon-modrinth" }
+ # Reads the object members out of the mods' rlibs for the API route's C link (`native_mods/api_route.rs`).
+ object = { version = "0.39", default-features = false, features = ["read_core", "archive", "elf", "pe", "std"] }
  ureq = { version = "2", features = ["json", "tls", "native-certs"], default-features = false }
 -rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 +rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
  rustls-pemfile = "2"
  rustls-native-certs = "0.7"
  webpki-roots = "1"
-@@ -143,6 +143,10 @@ gpui = { package = "gpui-fast", version = "0.1.13", features = ["test-support"]
+@@ -152,6 +152,10 @@ gpui = { package = "gpui-fast", version = "0.1.13", features = ["test-support"]
  # 0.1.49 build counts bits without POPCNT under MSVC, and `horizon-threads`' heap-owner
  # report uses the vendored `mi_thread_id` export.
  [patch.crates-io]
@@ -2689,7 +2684,7 @@ index 830ac030..900e3dff 100644
      static ASKING: AtomicBool = AtomicBool::new(false);
      if !ASKING.swap(true, Ordering::AcqRel) {
 diff --git a/launcher/src/account.rs b/launcher/src/account.rs
-index 09fed8e5..85e488fd 100644
+index 363e20b9..bd4818af 100644
 --- a/launcher/src/account.rs
 +++ b/launcher/src/account.rs
 @@ -25,6 +25,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -2721,7 +2716,7 @@ index 09fed8e5..85e488fd 100644
      #[cfg(any(target_os = "linux", target_os = "freebsd"))]
      {
          static KEYCHAIN: OnceLock<Box<dyn SecretStore>> = OnceLock::new();
-@@ -2408,6 +2416,26 @@ pub fn in_secrets_file() -> bool {
+@@ -2409,6 +2417,26 @@ pub fn in_secrets_file() -> bool {
          && FileStore::launcher().holds_secrets()
  }
  
@@ -2748,7 +2743,7 @@ index 09fed8e5..85e488fd 100644
  // ----- Accounts ------------------------------------------------------------------------------------
  
  /// accounts.json: the signed-in accounts and the one that plays. Never a token.
-@@ -3141,6 +3169,7 @@ impl SignIn {
+@@ -3142,6 +3170,7 @@ impl SignIn {
          let (thread_state, thread_cancel) = (state.clone(), cancel.clone());
          std::thread::spawn(move || {
              let set = |s| *thread_state.lock().unwrap_or_else(|e| e.into_inner()) = s;
@@ -2756,7 +2751,7 @@ index 09fed8e5..85e488fd 100644
              let result = (|| {
                  // Before Microsoft's page, not after: the sign-in couldn't be saved.
                  if crate::backend::replaced_while_running() {
-@@ -3172,6 +3201,10 @@ impl SignIn {
+@@ -3173,6 +3202,10 @@ impl SignIn {
                  accounts.save()?;
                  Ok(account)
              })();
@@ -2768,10 +2763,10 @@ index 09fed8e5..85e488fd 100644
          });
          Self { state, cancel }
 diff --git a/launcher/src/backend.rs b/launcher/src/backend.rs
-index af1b7f5c..127fe5b1 100644
+index e12fc3c1..564533f1 100644
 --- a/launcher/src/backend.rs
 +++ b/launcher/src/backend.rs
-@@ -1159,6 +1159,19 @@ pub fn version_gone(name: &str) -> String {
+@@ -1210,6 +1210,19 @@ pub fn version_gone(name: &str) -> String {
      )
  }
  
@@ -2791,7 +2786,7 @@ index af1b7f5c..127fe5b1 100644
  /// Installed versions, newest tag first.
  pub fn installed() -> Vec<String> {
      installed_in(&versions_dir())
-@@ -1610,6 +1623,9 @@ fn cached_prepared(
+@@ -1668,6 +1681,9 @@ fn cached_prepared(
  /// shows): an answer stands for [`PREPARED_TTL`], so a frame does no file reads. Anything that
  /// must not act on a stale answer (starting the game or a server) calls [`check_prepared`].
  pub fn is_prepared(tag: &str) -> bool {
@@ -2801,7 +2796,7 @@ index af1b7f5c..127fe5b1 100644
      cached_prepared(
          &PREPARED,
          &version_dir(tag),
-@@ -2258,7 +2274,7 @@ fn readers() -> usize {
+@@ -2349,7 +2365,7 @@ fn readers() -> usize {
  /// game reads a snapshot that is still valid for its build and sources and writes only the others,
  /// so an install that changed nothing they depend on costs a load and no more.
  fn prepare_game_caches(tag: &str) -> std::io::Result<()> {
@@ -2811,10 +2806,10 @@ index af1b7f5c..127fe5b1 100644
      }
      let status = client_command(tag)
 diff --git a/launcher/src/blocks_play.rs b/launcher/src/blocks_play.rs
-index a1371729..d3cbf2ac 100644
+index 5937d233..5a56700d 100644
 --- a/launcher/src/blocks_play.rs
 +++ b/launcher/src/blocks_play.rs
-@@ -64,6 +64,24 @@ impl Launcher {
+@@ -65,6 +65,24 @@ impl Launcher {
                      }),
                  ),
              );
@@ -2840,10 +2835,10 @@ index a1371729..d3cbf2ac 100644
              let middle = match &failed {
                  Some((what, why, _)) => div().pt(px(24.)).child(
 diff --git a/launcher/src/blocks_settings.rs b/launcher/src/blocks_settings.rs
-index f0cacfb1..a02f8427 100644
+index 68f50e46..69150dcf 100644
 --- a/launcher/src/blocks_settings.rs
 +++ b/launcher/src/blocks_settings.rs
-@@ -511,7 +511,9 @@ impl Launcher {
+@@ -477,7 +477,9 @@ impl Launcher {
                  .children(pages)
                  .child(tr("These mods are programs that run inside your game. Like any program you install, they can read and change your files. Allow them only if you trust who made them."))
                  .children(build.then(|| tr("Registry dependencies are native code. Their build scripts and proc macros run during compilation, before the game starts.")))
@@ -2854,7 +2849,7 @@ index f0cacfb1..a02f8427 100644
                  .children(bytes.is_some().then(|| {
                      div().flex().flex_col().gap(px(4.))
                          .child(crate::location_page::data_path(tr("Build data"), &backend::build_dir()))
-@@ -519,7 +521,7 @@ impl Launcher {
+@@ -485,7 +487,7 @@ impl Launcher {
                  }))
                  .child(tr("You can take this permission back in Settings > Storage."))
                  .children(self.consent_error.clone().map(|error| div().text_color(t.danger).child(error)))
@@ -2863,7 +2858,7 @@ index f0cacfb1..a02f8427 100644
                  .child(div().flex().justify_end().gap(px(12.))
                      .child(button("native-cancel", "Cancel", Kind::Secondary, &t).w(px(120.)).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                          this.cancel_native_consent();
-@@ -527,7 +529,7 @@ impl Launcher {
+@@ -493,7 +495,7 @@ impl Launcher {
                      })))
                      .child({
                          let allow = button("native-allow", if build { tr("Allow and build") } else { tr("Allow") }, Kind::Primary, &t).w(px(160.));
@@ -2873,10 +2868,10 @@ index f0cacfb1..a02f8427 100644
                          } else {
                              allow.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
 diff --git a/launcher/src/browser/horizon.rs b/launcher/src/browser/horizon.rs
-index 641bc9a3..fddb333b 100644
+index 15d9856f..f5bbcd03 100644
 --- a/launcher/src/browser/horizon.rs
 +++ b/launcher/src/browser/horizon.rs
-@@ -1530,6 +1530,10 @@ impl<'a> InstallPlanner<'a> {
+@@ -1628,6 +1628,10 @@ impl<'a> InstallPlanner<'a> {
          installed: Option<&'w index::Version>,
      ) -> Result<Option<&'w index::Version>, String> {
          let first = offered.first().copied();
@@ -2888,20 +2883,20 @@ index 641bc9a3..fddb333b 100644
          let build = target.as_ref().and_then(|target| target.native());
          let (Some(newest), true) = (first, self.downloads.is_some()) else {
 diff --git a/launcher/src/browser/horizon/fit.rs b/launcher/src/browser/horizon/fit.rs
-index 8dc291ee..1d94848a 100644
+index b795a1d2..5862ef23 100644
 --- a/launcher/src/browser/horizon/fit.rs
 +++ b/launcher/src/browser/horizon/fit.rs
-@@ -55,6 +55,9 @@ fn target(p: &index::Project, v: &index::Version) -> String {
+@@ -54,6 +54,9 @@ fn target(p: &index::Project, v: &index::Version) -> BuildTarget {
      }
  }
  
 +/// Names the console's one game in an offer.
-+const CONSOLE_BUILD: &str = "2b709dca39c6773a630b03e8445a5d119c4867ea";
++const CONSOLE_BUILD: &str = "94a28eb7fe228b2986138f1e9a7c390ac1a7ff3d";
 +
  /// At most this many releases of a mod are downloaded to find one that fits.
  const MOST_COMPARED: usize = 8;
  /// And no older one once this much would be downloaded for the mod.
-@@ -439,6 +442,29 @@ impl Browser {
+@@ -536,6 +539,29 @@ impl Browser {
      fn candidate<'a>(&'a self, p: &'a index::Project, download: bool) -> Option<Candidate<'a>> {
          let index = &self.loaded.index;
          let newest = installable(index, p)?;
@@ -2918,7 +2913,7 @@ index 8dc291ee..1d94848a 100644
 +        }
 +        // A content mod runs in the game's own interpreter: its API line says whether it fits.
 +        if cfg!(target_vendor = "scei") && p.kind == index::Kind::Mod {
-+            let verdict = known(p, newest, CONSOLE_BUILD, None, Some(manifest::API));
++            let verdict = known(p, newest, CONSOLE_BUILD, None, Some(manifest::API), Some(GAME));
 +            return Some(Candidate {
 +                version: newest,
 +                verdict,
@@ -2931,7 +2926,7 @@ index 8dc291ee..1d94848a 100644
          let found = |version, verdict: Verdict, checking| {
              let offer = self.build.as_ref().filter(|_| verdict.installs());
              Some(Candidate {
-@@ -700,6 +726,9 @@ pub fn install(
+@@ -879,6 +905,9 @@ pub fn install(
          if current.id != instance.id || current.home != home {
              return Err(changed());
          }
@@ -2940,12 +2935,12 @@ index 8dc291ee..1d94848a 100644
 +        }
          let build = LocalFit::cached_instance(current).ok_or_else(changed)?;
          let sdk = build.sdk_id();
-         let sdk = sdk.as_deref();
+         if earlier {
 diff --git a/launcher/src/build_mode.rs b/launcher/src/build_mode.rs
-index efd8b76c..b092d47a 100644
+index a4f77524..5c214f04 100644
 --- a/launcher/src/build_mode.rs
 +++ b/launcher/src/build_mode.rs
-@@ -247,6 +247,10 @@ impl Launcher {
+@@ -320,6 +320,10 @@ impl Launcher {
  
      /// The selected instance's build card: the build mode, and the build under way or its end.
      pub(super) fn native_build(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -2956,7 +2951,7 @@ index efd8b76c..b092d47a 100644
          let t = self.theme;
          let pal = Pal::of(&t);
          let instance = self.selected_instance()?;
-@@ -545,6 +549,21 @@ impl Launcher {
+@@ -642,6 +646,21 @@ impl Launcher {
                  State::NotBuilt => enabled.into_iter().map(|m| m.0).collect(),
                  _ => native_status::unbuilt(&enabled, built.as_deref()),
              };
@@ -2979,26 +2974,26 @@ index efd8b76c..b092d47a 100644
          });
          cx.spawn(async move |this, cx| {
 diff --git a/launcher/src/frame.rs b/launcher/src/frame.rs
-index 889576cf..de984fc6 100644
+index 90ac06cc..d4a26056 100644
 --- a/launcher/src/frame.rs
 +++ b/launcher/src/frame.rs
-@@ -1090,6 +1090,11 @@ impl Launcher {
-                     .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
-                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                         this.start_sign_in();
-+                        // PS4: no browser opens, so the code to type is shown, in Settings.
-+                        if cfg!(target_vendor = "scei") {
-+                            this.settings_query.set(String::new());
-+                            this.go(Page::Settings);
-+                        }
-                         cx.notify();
-                     })),
-                 &t,
+@@ -1106,6 +1106,11 @@ impl Launcher {
+                         .when(tight, |d| d.tooltip(ui::tip(tr("Sign in with Microsoft"))))
+                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                             this.start_sign_in();
++                            // PS4: no browser opens, so the code to type is shown, in Settings.
++                            if cfg!(target_vendor = "scei") {
++                                this.settings_query.set(String::new());
++                                this.go(Page::Settings);
++                            }
+                             cx.notify();
+                         })),
+                     &t,
 diff --git a/launcher/src/game_shader_api.rs b/launcher/src/game_shader_api.rs
-index b45be78c..5e0ae200 100644
+index 54c69d72..8e3b5e4b 100644
 --- a/launcher/src/game_shader_api.rs
 +++ b/launcher/src/game_shader_api.rs
-@@ -174,7 +174,8 @@ fn version_of(instance: &crate::instances::Instance) -> (Option<String>, Option<
+@@ -176,7 +176,8 @@ fn version_of(instance: &crate::instances::Instance) -> (Option<String>, Option<
  /// that gave no answer before is asked again now ([`for_home`]).
  fn of_game(tag: Option<String>, again: bool) -> (Vec<String>, Option<Game>) {
      let own = || vec![horizon_shader_api::API.to_owned()];
@@ -3009,7 +3004,7 @@ index b45be78c..5e0ae200 100644
      };
      match asked_with(&tag, again, ask_game) {
 diff --git a/launcher/src/gamepad.rs b/launcher/src/gamepad.rs
-index 6df8a7a5..84b3a25f 100644
+index 82bd8776..41ba89aa 100644
 --- a/launcher/src/gamepad.rs
 +++ b/launcher/src/gamepad.rs
 @@ -76,6 +76,22 @@ impl Launcher {
@@ -3036,10 +3031,10 @@ index 6df8a7a5..84b3a25f 100644
          crate::KEYBOARD.store(true, Ordering::Relaxed);
          match press {
 diff --git a/launcher/src/glass_home_mods.rs b/launcher/src/glass_home_mods.rs
-index 3da4b96c..e4cc8402 100644
+index 191f2b04..7fd4bc1d 100644
 --- a/launcher/src/glass_home_mods.rs
 +++ b/launcher/src/glass_home_mods.rs
-@@ -567,6 +567,9 @@ impl Launcher {
+@@ -574,6 +574,9 @@ impl Launcher {
                  (tr("Does not fit"), ui::warn())
              }
              Some(_) if unbuilt.is_none() => (tr("Reading the mods…"), white(ink::QUIET)),
@@ -3050,32 +3045,40 @@ index 3da4b96c..e4cc8402 100644
              Some(_) => (tr("Ready"), ui::live()),
          };
 diff --git a/launcher/src/launcher_messages.rs b/launcher/src/launcher_messages.rs
-index 2a5e70f3..1982b6f0 100644
+index 1e591294..85baf5cf 100644
 --- a/launcher/src/launcher_messages.rs
 +++ b/launcher/src/launcher_messages.rs
-@@ -115,7 +115,7 @@ impl Launcher {
-                     self.refresh_installed();
-                 }
-                 Msg::Keychain(said) => self.keychain = said,
--                Msg::Owner(owns) => self.owner = Some(owns),
-+                Msg::Owner(owns) => self.owner = Some(owns || cfg!(target_vendor = "scei") && console_session()),
-                 Msg::AccountHead(uuid, url, face, failed) => {
-                     self.profile_heads.loaded(&uuid, &url, face, failed)
-                 }
-@@ -155,7 +155,7 @@ impl Launcher {
-                             self.auth_status.remove(&uuid);
-                             #[cfg(target_os = "linux")]
-                             self.clear_storage_note(&uuid);
--                            self.owner = Some(owns);
-+                            self.owner = Some(owns || cfg!(target_vendor = "scei") && console_session());
-                             self.keychain = account::no_keychain(&self.accounts.accounts);
-                         }
-                         Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+@@ -108,7 +108,7 @@ impl Launcher {
+                 self.refresh_installed();
+             }
+             Msg::Keychain(said) => self.keychain = said,
+-            Msg::Owner(owns) => self.owner = Some(owns),
++            Msg::Owner(owns) => self.owner = Some(owns || cfg!(target_vendor = "scei") && console_session()),
+             Msg::AccountHead(uuid, url, face, failed) => {
+                 self.profile_heads.loaded(&uuid, &url, face, failed)
+             }
+@@ -347,7 +347,7 @@ impl Launcher {
+                 self.auth_status.remove(&uuid);
+                 #[cfg(target_os = "linux")]
+                 self.clear_storage_note(&uuid);
+-                self.owner = Some(owns);
++                self.owner = Some(owns || cfg!(target_vendor = "scei") && console_session());
+                 self.keychain = account::no_keychain(&self.accounts.accounts);
+             }
+             Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+@@ -417,6 +417,7 @@ impl Launcher {
+         } = found;
+         self.registry_after_exit |= registry_after_exit;
+         if let Some(owner) = owner {
++            let owner = owner || cfg!(target_vendor = "scei") && console_session();
+             self.owner = Some(owner);
+             self.owner_screen_open |= !owner;
+             self.replace_accounts(Accounts::load());
 diff --git a/launcher/src/launcher_play.rs b/launcher/src/launcher_play.rs
-index 93ffe3c8..236fab0a 100644
+index 77b6f045..ac0f8621 100644
 --- a/launcher/src/launcher_play.rs
 +++ b/launcher/src/launcher_play.rs
-@@ -524,6 +524,35 @@ impl Launcher {
+@@ -525,6 +525,35 @@ impl Launcher {
      }
  
      pub(crate) fn play(&mut self) {
@@ -3108,7 +3111,7 @@ index 93ffe3c8..236fab0a 100644
 +            }
 +            return;
 +        }
-         if self.pending_build_import.is_some() {
+         if self.picker.builds.busy() || self.pending_build_import.is_some() {
              return;
          }
 diff --git a/launcher/src/launcher_render.rs b/launcher/src/launcher_render.rs
@@ -3127,7 +3130,7 @@ index b532c896..e41a84e7 100644
              .flex()
              .flex_col()
 diff --git a/launcher/src/launcher_setup.rs b/launcher/src/launcher_setup.rs
-index f66a2cbb..5f7db83f 100644
+index 6729c160..926004a9 100644
 --- a/launcher/src/launcher_setup.rs
 +++ b/launcher/src/launcher_setup.rs
 @@ -121,6 +121,8 @@ impl Launcher {
@@ -3139,7 +3142,7 @@ index f66a2cbb..5f7db83f 100644
          let installed = backend::installed();
          let installed_minecraft = Self::installed_minecraft(&installed);
          settings.keep_installed_selection(&installed);
-@@ -313,7 +315,7 @@ impl Launcher {
+@@ -315,7 +317,7 @@ impl Launcher {
              sign_in: None,
              sign_in_state: None,
              keychain: None,
@@ -3148,10 +3151,10 @@ index f66a2cbb..5f7db83f 100644
              owner_screen_open: false,
              starting_client: None,
              starting_instance: None,
-@@ -852,6 +854,14 @@ impl Launcher {
-     }
+@@ -861,6 +863,14 @@ impl Launcher {
  
      pub(crate) fn fetch_releases(&mut self) {
+         self.picker.builds.invalidate();
 +        // Desktop releases do not run on the console.
 +        if cfg!(target_vendor = "scei") {
 +            self.releases = Load::Failed(
@@ -3164,19 +3167,19 @@ index f66a2cbb..5f7db83f 100644
          self.notes.clear();
          let tx = self.tx.clone();
 diff --git a/launcher/src/main.rs b/launcher/src/main.rs
-index 87d59777..cd9dfd68 100644
+index 640f75d4..1d8b87c8 100644
 --- a/launcher/src/main.rs
 +++ b/launcher/src/main.rs
-@@ -13,6 +13,8 @@ mod launcher_play;
- mod launcher_render;
- mod launcher_setup;
+@@ -15,6 +15,8 @@ mod launcher_setup;
+ mod launcher_update;
+ use launcher_update::{UpdateAction, UpdateNotice};
  mod widgets;
 +#[cfg(target_vendor = "scei")]
 +mod ps4_update;
  pub(crate) use widgets::*;
  mod a11y;
  mod agents_page;
-@@ -85,6 +87,8 @@ mod notes_cache;
+@@ -87,6 +89,8 @@ mod notes_cache;
  mod owner_page;
  mod packs_page;
  mod pad_nav;
@@ -3185,7 +3188,7 @@ index 87d59777..cd9dfd68 100644
  mod partner;
  mod perf;
  mod picture_cache;
-@@ -881,6 +885,8 @@ fn menus() -> Vec<Menu> {
+@@ -890,6 +894,8 @@ fn menus() -> Vec<Menu> {
  mod startup;
  
  fn main() {
@@ -3194,11 +3197,11 @@ index 87d59777..cd9dfd68 100644
      startup::run();
  }
  
-diff --git a/launcher/src/mods_page.rs b/launcher/src/mods_page.rs
-index a8c1315d..fad4fcb6 100644
---- a/launcher/src/mods_page.rs
-+++ b/launcher/src/mods_page.rs
-@@ -1394,6 +1394,7 @@ impl Launcher {
+diff --git a/launcher/src/mods_page/actions.rs b/launcher/src/mods_page/actions.rs
+index 9471fecd..03635488 100644
+--- a/launcher/src/mods_page/actions.rs
++++ b/launcher/src/mods_page/actions.rs
+@@ -326,6 +326,7 @@ impl Launcher {
              let browser = horizon::fit::Browser::new(
                  instance.as_ref().filter(|_| query.kind == PackKind::Mod),
              )
@@ -3206,7 +3209,11 @@ index a8c1315d..fad4fcb6 100644
              .ok();
              let mut gaps = Vec::new();
              for id in ids {
-@@ -2095,6 +2096,12 @@ impl Launcher {
+diff --git a/launcher/src/mods_page/install.rs b/launcher/src/mods_page/install.rs
+index d65240d5..a74c54c1 100644
+--- a/launcher/src/mods_page/install.rs
++++ b/launcher/src/mods_page/install.rs
+@@ -567,6 +567,12 @@ impl Launcher {
                          .collect::<Vec<_>>()
                          .join(", ");
                      if done.iter().any(|e| native_status::is_native_file(&e.file)) {
@@ -3560,10 +3567,10 @@ index 00000000..bd1c92d0
 +    Ok(())
 +}
 diff --git a/launcher/src/widgets.rs b/launcher/src/widgets.rs
-index 823f8410..4c91aabb 100644
+index 5210c318..0031da38 100644
 --- a/launcher/src/widgets.rs
 +++ b/launcher/src/widgets.rs
-@@ -745,6 +745,9 @@ pub(crate) fn sign_in_change(
+@@ -789,6 +789,9 @@ pub(crate) fn sign_in_change(
  
  /// `owner`: whether an account here owns the game, by the keychain (`Launcher::owner`).
  pub(crate) fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> PlayPress {
@@ -3573,7 +3580,7 @@ index 823f8410..4c91aabb 100644
      match (prepared, owner) {
          _ if busy => PlayPress::Nothing,
          (true, _) => PlayPress::Play,
-@@ -753,6 +756,12 @@ pub(crate) fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> Pla
+@@ -797,6 +800,12 @@ pub(crate) fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> Pla
      }
  }
  

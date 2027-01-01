@@ -3,7 +3,7 @@
 # patches of patches/. Running it again starts over from that commit.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-commit=2b709dca39c6773a630b03e8445a5d119c4867ea
+commit=94a28eb7fe228b2986138f1e9a7c390ac1a7ff3d
 work="$here/work"
 if [ ! -d "$work/.git" ]; then
     git init -q "$work"
@@ -17,6 +17,8 @@ git -C "$work" clean -qfd
 cargo fetch -q --locked --manifest-path "$work/Cargo.toml"
 winit=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/winit-0.30.13)
 mkdir -p "$work/third_party"
+# Copies of an earlier run: a file their own .gitignore hides survives the clean above.
+rm -rf "$work/third_party/winit" "$work/third_party/gilrs-core" "$work/third_party/cpal" "$work/third_party/tokio"
 cp -r "${winit[0]}" "$work/third_party/winit"
 mkdir "$work/third_party/winit/src/platform_impl/ps4"
 cp "$here/winit/ps4.rs" "$work/third_party/winit/src/platform_impl/ps4/mod.rs"

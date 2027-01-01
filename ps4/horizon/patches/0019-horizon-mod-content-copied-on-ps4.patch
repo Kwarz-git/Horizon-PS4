@@ -1,30 +1,30 @@
-diff --git a/crates/horizon-client/src/mod_content.rs b/crates/horizon-client/src/mod_content.rs
-index 0db996ce..a7a52224 100644
---- a/crates/horizon-client/src/mod_content.rs
-+++ b/crates/horizon-client/src/mod_content.rs
-@@ -3924,9 +3924,10 @@ impl Overlay<'_> {
- fn out_path(overlay: &Overlay<'_>, rel: &str) -> PathBuf {
+diff --git a/crates/horizon-client/src/mod_content/overlay.rs b/crates/horizon-client/src/mod_content/overlay.rs
+index 69017dc4..58e61bce 100644
+--- a/crates/horizon-client/src/mod_content/overlay.rs
++++ b/crates/horizon-client/src/mod_content/overlay.rs
+@@ -109,9 +109,10 @@ impl Overlay<'_> {
+ pub(super) fn out_path(overlay: &Overlay<'_>, rel: &str) -> PathBuf {
      overlay.out.join(rel)
  }
 -#[cfg(unix)]
 +#[cfg(all(unix, not(target_vendor = "scei")))]
- use std::os::unix::fs::symlink as link;
+ pub(super) use std::os::unix::fs::symlink as link;
 -#[cfg(not(unix))]
 +// PS4: no symbolic links there either, so as on a computer without them.
 +#[cfg(any(not(unix), target_vendor = "scei"))]
- fn link(target: &Path, at: &Path) -> std::io::Result<()> {
-     if target.is_dir() {
-         // A whole directory in one junction, as unix links it with one symlink.
-@@ -3948,7 +3949,7 @@ fn link(target: &Path, at: &Path) -> std::io::Result<()> {
+ pub(super) fn link(target: &Path, at: &Path) -> std::io::Result<()> {
+     let context = |e: std::io::Error| {
+         std::io::Error::new(
+@@ -139,7 +140,7 @@ pub(super) fn link(target: &Path, at: &Path) -> std::io::Result<()> {
  /// volume, a filesystem without links, the NTFS limit on links to one file). A link shares the base file's data,
  /// which is safe because the overlay is only ever replaced name by name (`Overlay::write` removes the name before it
  /// writes), never written in place. A symlink is copied through, as before: linked, it would stay a symlink.
 -#[cfg(any(not(unix), test))]
 +#[cfg(any(not(unix), target_vendor = "scei", test))]
- fn link_file(
+ pub(super) fn link_file(
      target: &Path,
      at: &Path,
-@@ -3964,6 +3965,8 @@ fn link_file(
+@@ -155,6 +156,8 @@ pub(super) fn link_file(
      // Never through an existing name, which may be a link to the base's own file.
      let mut copy = fs::File::create_new(at)?;
      std::io::copy(&mut from, &mut copy)?;

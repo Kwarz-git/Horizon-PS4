@@ -1,8 +1,8 @@
-diff --git a/crates/horizon-client/src/save.rs b/crates/horizon-client/src/save.rs
-index 02cb1904..49ea94c7 100644
---- a/crates/horizon-client/src/save.rs
-+++ b/crates/horizon-client/src/save.rs
-@@ -404,6 +404,10 @@ pub fn saved_slot(equipment_slot: usize) -> Option<u8> {
+diff --git a/crates/horizon-client/src/save/world_upgrade.rs b/crates/horizon-client/src/save/world_upgrade.rs
+index 5a9cba53..91d9b1f0 100644
+--- a/crates/horizon-client/src/save/world_upgrade.rs
++++ b/crates/horizon-client/src/save/world_upgrade.rs
+@@ -150,6 +150,10 @@ pub const LOW_DISK_SPACE: u64 = 67_108_864;
  /// `LevelStorageAccess.estimateDiskSpace`: the usable bytes of the disk holding `dir`
  /// (`FileStore.getUsableSpace`), `u64::MAX` when it cannot be asked.
  pub fn estimate_disk_space(dir: &Path) -> u64 {

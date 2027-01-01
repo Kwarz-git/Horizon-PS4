@@ -1,19 +1,18 @@
 diff --git a/crates/horizon-mod-wasm/src/module_cache.rs b/crates/horizon-mod-wasm/src/module_cache.rs
-index 7ebf251b..9059afcb 100644
+index fd410250..33d8aaac 100644
 --- a/crates/horizon-mod-wasm/src/module_cache.rs
 +++ b/crates/horizon-mod-wasm/src/module_cache.rs
-@@ -167,7 +167,9 @@ impl ModuleCache {
-         bytes: &[u8],
+@@ -178,7 +178,8 @@ impl ModuleCache {
      ) -> wasmtime::Result<(Module, Source)> {
-         #[cfg(unix)]
--        let child = if cfg!(test) {
-+        // PS4: an application can't start a second process, so wasm is compiled in this one,
-+        // without the time limit.
-+        let child = if cfg!(any(test, target_vendor = "scei")) {
+         // iOS forbids spawning child executables from an app sandbox, and the
+         // embedded host has no `--compile-wasm-module` entry point.
+-        let child = if cfg!(any(test, target_os = "ios")) {
++        // PS4: an application can't start a second process either.
++        let child = if cfg!(any(test, target_os = "ios", target_vendor = "scei")) {
              None
          } else {
              Some((
-@@ -520,7 +522,9 @@ fn prepare_folder(root: &Path) -> io::Result<()> {
+@@ -557,7 +558,9 @@ fn prepare_folder(root: &Path) -> io::Result<()> {
          Err(why) if why.kind() == io::ErrorKind::AlreadyExists => false,
          Err(why) => return Err(why),
      };
@@ -24,7 +23,7 @@ index 7ebf251b..9059afcb 100644
      if created {
          use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
          let folder = OpenOptions::new()
-@@ -534,7 +538,7 @@ fn prepare_folder(root: &Path) -> io::Result<()> {
+@@ -571,7 +574,7 @@ fn prepare_folder(root: &Path) -> io::Result<()> {
          }
          folder.set_permissions(fs::Permissions::from_mode(0o700))?;
      }
@@ -33,7 +32,7 @@ index 7ebf251b..9059afcb 100644
      let _ = created;
      let metadata = fs::symlink_metadata(root)?;
      if !metadata.is_dir() {
-@@ -561,7 +565,8 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
+@@ -598,7 +601,8 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
          return Err(io::Error::other("entry is not a regular file"));
      }
      check_permissions(&metadata)?;
@@ -43,7 +42,7 @@ index 7ebf251b..9059afcb 100644
      {
          use std::os::unix::fs::MetadataExt;
          if metadata.nlink() != 1 {
-@@ -573,7 +578,9 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
+@@ -610,7 +614,9 @@ fn trusted_entry(path: &Path) -> io::Result<File> {
  
  #[cfg(not(windows))]
  fn check_permissions(metadata: &fs::Metadata) -> io::Result<()> {
@@ -55,27 +54,32 @@ index 7ebf251b..9059afcb 100644
          use std::os::unix::fs::MetadataExt;
          if metadata.uid() != rustix::process::getuid().as_raw() || metadata.mode() & 0o022 != 0 {
 diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
-index 3a8f8375..f4671fbf 100644
+index 8abd2aef..a8790acc 100644
 --- a/crates/horizon-mod-wasm/src/runtime.rs
 +++ b/crates/horizon-mod-wasm/src/runtime.rs
-@@ -259,6 +259,20 @@ pub(crate) fn engine_config() -> wasmtime::Config {
-     config.async_stack_size(
-         horizon_guest_stack::GUEST_STACK_BYTES + horizon_guest_stack::HOST_HEADROOM,
-     );
-+    // PS4: an application gets no memory it can write code to and then run, and little address
-+    // space. Mods run on Wasmtime's interpreter, with bounds checked in code.
-+    #[cfg(target_vendor = "scei")]
-+    {
-+        config
-+            .target("pulley64")
-+            .expect("the interpreter is built in");
-+        config
-+            .signals_based_traps(false)
-+            .memory_init_cow(false)
-+            .memory_reservation(0)
-+            .memory_guard_size(0)
-+            .memory_reservation_for_growth(1 << 20);
-+    }
-     config
- }
- 
+@@ -258,11 +258,13 @@ pub(crate) fn engine_config() -> wasmtime::Config {
+     // reservation per linear memory with ENOMEM (os error 12), and Pulley's
+     // interpreter eagerly allocates `max_wasm_stack` per Store (128 MiB x 49
+     // mods OOMs `Store::new`).
+-    #[cfg(target_os = "ios")]
++    // PS4: as on iOS, an application gets no memory it can write code to and then run, and
++    // little address space: the interpreter, with bounds checked in code.
++    #[cfg(any(target_os = "ios", target_vendor = "scei"))]
+     let max_wasm_stack = 2 * 1024 * 1024;
+-    #[cfg(not(target_os = "ios"))]
++    #[cfg(not(any(target_os = "ios", target_vendor = "scei")))]
+     let max_wasm_stack = horizon_guest_stack::GUEST_STACK_BYTES;
+-    #[cfg(target_os = "ios")]
++    #[cfg(any(target_os = "ios", target_vendor = "scei"))]
+     {
+         config
+             .target("pulley64")
+@@ -272,6 +274,8 @@ pub(crate) fn engine_config() -> wasmtime::Config {
+         config.memory_guard_size(0);
+         config.memory_reservation_for_growth(1 << 20);
+         config.memory_may_move(true);
++        #[cfg(target_vendor = "scei")]
++        config.memory_init_cow(false);
+     }
+     config.epoch_interruption(ENGINE_CONFIG.1);
+     config.max_wasm_stack(max_wasm_stack);
