@@ -670,7 +670,8 @@ static void user_environment(void) {
         if (*line == '#' || !equals || equals == line || equals >= end) continue;
         *equals = 0;
         setenv(line, equals + 1, 1);
-        say("boot: ps4-env.txt sets %s=%s", line, equals + 1);
+        const char *name = line; /* `say` has a `line` of its own */
+        say("boot: ps4-env.txt sets %s=%s", name, equals + 1);
     }
 }
 
