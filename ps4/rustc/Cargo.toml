@@ -4,6 +4,8 @@ version = "0.0.0"
 edition = "2024"
 
 [workspace]
+# link/ is a crate of its own (its own workspace), though it lives in this folder.
+exclude = ["link"]
 
 [dependencies]
 hps4-link = { path = "link" }
