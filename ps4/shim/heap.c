@@ -44,7 +44,7 @@ int sceKernelMapDirectMemory(void **address, size_t size, int protection, int fl
 /* FreeBSD's pthread_mutex_t is a pointer, and a null one is the static initialiser. */
 #ifndef PS4_HEAP_TEST
 typedef void *heap_lock;
-typedef void *pthread_t;
+#include <sys/types.h> /* pthread_t */
 pthread_t pthread_self(void);
 int pthread_mutex_lock(heap_lock *mutex);
 int pthread_mutex_trylock(heap_lock *mutex);

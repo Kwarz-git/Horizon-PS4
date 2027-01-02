@@ -1,0 +1,44 @@
+--- a/crates/horizon-client/src/game/world/persist/entity_save.rs	2027-01-02 11:36:12.158914335 +0000
++++ b/crates/horizon-client/src/game/world/persist/entity_save.rs	2027-01-02 11:36:12.184772727 +0000
+@@ -916,18 +916,25 @@
+         if unloaded.is_empty() {
+             return;
+         }
++        let span = horizon_client::spans::guard("ue_spawn");
+         self.spawn_loaded_entities();
+         self.sweep_removals_before_save();
++        drop(span);
++        let span = horizon_client::spans::guard("ue_census");
+         let mut keys: HashSet<(i32, i32)> = unloaded.iter().map(|c| (c.x, c.z)).collect();
+         self.name_item_holders(&keys);
+         let census = self.collect_entity_provenance(&keys);
+         let mut written = census.clone();
++        drop(span);
++        let span = horizon_client::spans::guard("ue_chunks");
+         let mut snapshot = horizon_client::save::EntitySnapshot::default();
+         let (mut chunks, _) = self.entity_chunks_inner(&keys, true, true, Some(&mut snapshot));
+         let counts: Vec<_> = chunks
+             .iter()
+             .map(|(key, entities)| (*key, entities.len()))
+             .collect();
++        drop(span);
++        let span = horizon_client::spans::guard("ue_save");
+         // Retire every holder removed from memory, even if its record is
+         // protected or a neighbour fails. Unloading is not a deletion.
+         self.note_entities_stored(&keys);
+@@ -946,6 +953,8 @@
+         {
+             log::warn!("Horizon: failed to save entities: {e}");
+         }
++        drop(span);
++        let span = horizon_client::spans::guard("ue_after");
+         if let Some(census) = census {
+             use horizon_core::provenance::Pass;
+             if let Some(written) = written.filter(|_| saved.is_ok()) {
+@@ -956,5 +965,6 @@
+         for (chunk, count) in counts {
+             self.native_entities_unload(self.dim.id(), [chunk.0, chunk.1], count);
+         }
++        drop(span);
+     }
+ }
