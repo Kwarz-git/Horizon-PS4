@@ -12,3 +12,5 @@ rustc/macros/
 rustc/serde-macros/
 rustc/Cargo.lock
 rustc/build.log
+horizon/staged/
+horizon/stage-tool/
