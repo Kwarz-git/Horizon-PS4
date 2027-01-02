@@ -1,0 +1,43 @@
+--- a/crates/horizon-threads/src/lib.rs	2027-01-02 14:10:53.750094136 +0000
++++ b/crates/horizon-threads/src/lib.rs	2027-01-02 14:10:53.779949743 +0000
+@@ -491,9 +491,40 @@
+     far()
+ }
+ 
++/// On the PS4 every thread starts at one priority, so chunk generation and meshing take the
++/// cores the server and render threads want. A helper moves a little below them (a larger
++/// number is a lower priority there). `HORIZON_PS4_HELPER_PRIO` sets the number; 0 leaves the
++/// threads as they were.
++#[cfg(target_os = "freebsd")]
++fn behind() -> bool {
++    unsafe extern "C" {
++        fn scePthreadSelf() -> usize;
++        fn scePthreadGetprio(thread: usize, priority: *mut i32) -> i32;
++        fn scePthreadSetprio(thread: usize, priority: i32) -> i32;
++    }
++    static SAID: AtomicBool = AtomicBool::new(false);
++    let wanted = std::env::var("HORIZON_PS4_HELPER_PRIO")
++        .ok()
++        .and_then(|value| value.parse::<i32>().ok())
++        .unwrap_or(720);
++    let mut was = 0;
++    // SAFETY: both read and set the calling thread's own priority; `was` outlives the call.
++    let (thread, read) = unsafe {
++        let thread = scePthreadSelf();
++        (thread, scePthreadGetprio(thread, &mut was))
++    };
++    // Only ever down: a thread already there or lower stays.
++    let set = (read == 0 && wanted > was).then(|| unsafe { scePthreadSetprio(thread, wanted) });
++    if !SAID.swap(true, Ordering::Relaxed) {
++        eprintln!("Horizon: helper threads at priority {was} (read {read:#x}), wanted {wanted}: {set:?}");
++    }
++    set == Some(0)
++}
++
+ #[cfg(not(any(
+     target_os = "linux",
+     target_os = "android",
++    target_os = "freebsd",
+     target_vendor = "apple",
+     windows
+ )))]
