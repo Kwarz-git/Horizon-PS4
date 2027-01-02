@@ -56,7 +56,7 @@ jobs:
           sudo pip3 install --break-system-packages meson==1.13.1
 
       - name: Install Rust
-        run: rustup toolchain install 1.100.1 --profile minimal --component rust-src 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+        run: rustup toolchain install 1.100.1 --profile minimal --component rust-src,rustc-dev 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: Get the OpenOrbis SDK and the OpenSSL its packager needs
         run: |
@@ -86,18 +86,11 @@ jobs:
         if: steps.mesa.outputs.cache-hit != 'true'
         run: ps4/mesa/build-mesa.sh "$RUNNER_TEMP/mesa" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
-      - name: Build the game
+      - name: Build the game, the mod compiler, the launcher and the package
         run: |
           exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1
           ps4/horizon/fetch.sh
-          LD_LIBRARY_PATH="$SSL_LIB" ps4/horizon/package.sh
-          rm -rf ps4/horizon/work/target ps4/horizon/work/out/*.pkg
-
-      - name: Build the launcher and the package
-        run: |
-          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1
-          cargo fetch --manifest-path ps4/horizon/work/launcher/Cargo.toml
-          LD_LIBRARY_PATH="$SSL_LIB" ps4/launcher/real/build.sh
+          LD_LIBRARY_PATH="$SSL_LIB" ps4/release.sh
 
       # The log itself is not readable from everywhere; its end as an annotation is.
       - name: Say why it failed

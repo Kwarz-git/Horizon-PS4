@@ -5,3 +5,10 @@ out/
 mesa/work/
 horizon/work/
 launcher/third_party/
+.release/
+rustc/compiler/
+rustc/library/
+rustc/macros/
+rustc/serde-macros/
+rustc/Cargo.lock
+rustc/build.log
